@@ -470,13 +470,13 @@ export function FinanceCollectionWorkspace() {
 
       {/* KPI Cards */}
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {kpiCards.map((card) => {
             const Icon = card.icon;
             return (
               <article
                 key={card.label}
-                className="flex items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3.5 shadow-xs"
+                className="flex items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3 shadow-xs"
               >
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-neutral-500">{card.label}</p>
@@ -521,8 +521,8 @@ export function FinanceCollectionWorkspace() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <label className="block w-full shrink-0 lg:w-[40%]">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+          <label className="block w-full xl:min-w-[260px] xl:flex-[2]">
             <span className="mb-1 block text-xs font-medium text-neutral-600">Search</span>
             <div className="relative">
               <Search
@@ -539,12 +539,16 @@ export function FinanceCollectionWorkspace() {
             </div>
           </label>
 
-          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:flex xl:flex-[3] xl:items-end">
             {selectFilters.map((filter) => {
               const options = normalizeFilterOptions(filter.options);
               const value = validFilterValue(filter.value, options);
+              const isMonth = filter.label === "Month";
               return (
-                <label key={filter.label} className="block min-w-0">
+                <label
+                  key={filter.label}
+                  className={`block min-w-0 xl:flex-1 ${isMonth ? "min-w-[150px] xl:min-w-[155px]" : "xl:min-w-[115px]"}`}
+                >
                   <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
                     {filter.label}
                   </span>
@@ -626,249 +630,250 @@ export function FinanceCollectionWorkspace() {
       </div>
 
       {/* Ledger Table */}
-      <div
-        role="region"
-        aria-label="Fee challans table"
-        tabIndex={0}
-        className="max-h-[calc(100vh-260px)] overflow-auto overscroll-contain rounded-xl border border-neutral-200 bg-white shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 print:max-h-none print:overflow-visible print:border-0 print:shadow-none"
-      >
-        <table className="w-full border-collapse text-left font-sans text-sm">
-          <thead className="sticky top-0 z-20 border-b border-neutral-200 bg-neutral-50 print:static">
-            <tr>
-              <th className="sticky left-0 top-0 z-30 w-[140px] min-w-[140px] max-w-[140px] whitespace-nowrap bg-neutral-50 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 max-md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)] print:static print:w-auto print:shadow-none">
-                Challan No
-              </th>
-              <th className="top-0 z-30 w-[230px] min-w-[230px] max-w-[230px] whitespace-nowrap bg-neutral-50 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 md:sticky md:left-[140px] md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)] print:static print:w-auto print:shadow-none">
-                Student Info
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Month
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Due date
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Prev. Bal
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Charges
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Discount
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Late fine
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Total Dues
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Paid
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Remaining
-              </th>
-              <th className="whitespace-nowrap bg-neutral-50 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Status
-              </th>
-              <th className="sticky right-0 top-0 z-30 whitespace-nowrap bg-neutral-50 px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)] print:static print:shadow-none">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200">
-            {loading ? (
-              Array.from({ length: 6 }).map((_, index) => (
-                <tr key={index} className="bg-white">
-                  <td className="sticky left-0 z-10 w-[140px] min-w-[140px] max-w-[140px] bg-white px-3 py-3 max-md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]">
-                    <span className="block h-4 w-24 animate-pulse rounded bg-neutral-200" />
-                  </td>
-                  <td className="z-10 w-[230px] min-w-[230px] max-w-[230px] bg-white px-3 py-3 md:sticky md:left-[140px] md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]">
-                    <div className="flex items-center gap-2.5">
-                      <span className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-neutral-200" />
-                      <div className="flex-1 space-y-1.5">
-                        <span className="block h-3.5 w-28 animate-pulse rounded bg-neutral-200" />
-                        <span className="block h-3 w-36 animate-pulse rounded bg-neutral-100" />
-                      </div>
-                    </div>
-                  </td>
-                  {Array.from({ length: 10 }).map((__, cellIndex) => (
-                    <td key={cellIndex} className="px-3 py-3">
-                      <span className="ml-auto block h-4 w-16 animate-pulse rounded bg-neutral-200" />
-                    </td>
-                  ))}
-                  <td className="sticky right-0 z-10 bg-white px-3 py-3 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
-                    <span className="ml-auto block h-7 w-24 animate-pulse rounded-lg bg-neutral-200" />
-                  </td>
-                </tr>
-              ))
-            ) : filtered.length === 0 ? (
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-xs print:border-0 print:shadow-none">
+        <div
+          role="region"
+          aria-label="Fee challans table"
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 print:overflow-visible"
+        >
+          <table className="w-full border-collapse text-left font-sans text-sm">
+            <thead className="border-b border-neutral-200 bg-neutral-50">
               <tr>
-                <td colSpan={13} className="px-6 py-12 text-center">
-                  <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
-                      <ReceiptText className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <p className="text-sm font-medium text-neutral-900">
-                      No fee challans match your current filters.
-                    </p>
-                    <p className="text-xs text-neutral-500">
-                      Try adjusting the search term, status tab, or academic filters above.
-                    </p>
-                  </div>
-                </td>
+                <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Challan No
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Student Info
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Month
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Due date
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Prev. Bal
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Charges
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Discount
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Late fine
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Total Dues
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Paid
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Remaining
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Status
+                </th>
+                <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Actions
+                </th>
               </tr>
-            ) : (
-              filtered.map((c) => (
-                <tr
-                  key={c.id}
-                  className="group bg-white transition-colors hover:bg-neutral-50 motion-reduce:transition-none"
-                >
-                  <td className="sticky left-0 z-10 w-[140px] min-w-[140px] max-w-[140px] bg-white px-3 py-2.5 group-hover:bg-neutral-50 max-md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)] print:static print:w-auto print:shadow-none">
-                    <span
-                      className="block truncate font-mono text-xs font-medium text-neutral-800"
-                      title={c.challanNo}
-                    >
-                      {c.challanNo}
-                    </span>
-                  </td>
-                  <td className="z-10 w-[230px] min-w-[230px] max-w-[230px] bg-white px-3 py-2.5 group-hover:bg-neutral-50 md:sticky md:left-[140px] md:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)] print:static print:w-auto print:shadow-none">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <StudentAvatar
-                        student={{ _id: c.studentId, name: c.studentName }}
-                        size={34}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div
-                          className="truncate text-sm font-semibold text-neutral-900"
-                          title={c.studentName}
-                        >
-                          {c.studentName}
-                        </div>
-                        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
-                          <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] font-medium text-neutral-700">
-                            {c.className}
-                            {c.sectionName ? ` · ${c.sectionName}` : ""}
-                          </span>
-                          <span className="shrink-0">Roll {c.rollNo}</span>
-                          <span
-                            className="min-w-0 truncate text-xs text-neutral-500"
-                            title={`Father: ${c.fatherName || "—"}${c.feeStructureTitle ? ` · ${c.feeStructureTitle}` : ""}`}
-                          >
-                            · {c.fatherName || "—"}
-                          </span>
+            </thead>
+            <tbody className="divide-y divide-neutral-200">
+              {loading ? (
+                Array.from({ length: 6 }).map((_, index) => (
+                  <tr key={index} className="bg-white">
+                    <td className="px-3 py-3">
+                      <span className="block h-4 w-24 animate-pulse rounded bg-neutral-200" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-neutral-200" />
+                        <div className="flex-1 space-y-1.5">
+                          <span className="block h-3.5 w-28 animate-pulse rounded bg-neutral-200" />
+                          <span className="block h-3 w-36 animate-pulse rounded bg-neutral-100" />
                         </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm text-neutral-700">
-                    {c.month}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-neutral-600">
-                    {new Date(c.dueDate).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" })}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm tabular-nums text-neutral-500">
-                    PKR {c.previousBalance}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums text-neutral-800">
-                    PKR {formatPKR(c.currentCharges)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums text-emerald-700">
-                    -PKR {formatPKR(c.discount)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums text-amber-700">
-                    PKR {formatPKR(c.lateFee)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-neutral-900">
-                    PKR {formatPKR(c.totalAmount)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-emerald-700">
-                    PKR {formatPKR(c.paidAmount)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-red-600">
-                    PKR {formatPKR(c.remainingAmount)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
-                    {c.status === "PAID" ? (
-                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                        Paid
+                    </td>
+                    {Array.from({ length: 10 }).map((__, cellIndex) => (
+                      <td key={cellIndex} className="px-3 py-3">
+                        <span className="ml-auto block h-4 w-16 animate-pulse rounded bg-neutral-200" />
+                      </td>
+                    ))}
+                    <td className="px-3 py-3">
+                      <span className="ml-auto block h-7 w-24 animate-pulse rounded-lg bg-neutral-200" />
+                    </td>
+                  </tr>
+                ))
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="px-6 py-12 text-center">
+                    <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+                      <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+                        <ReceiptText className="h-5 w-5" aria-hidden="true" />
                       </span>
-                    ) : c.status === "PARTIAL" || c.status === "PARTIALLY_PAID" ? (
-                      <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
-                        Partially paid
-                      </span>
-                    ) : c.status === "VOIDED" ? (
-                      <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-600 ring-1 ring-inset ring-neutral-500/20">
-                        Voided
-                      </span>
-                    ) : c.status === "ZERO_BALANCE" || c.status === "FREE_ZERO_PAYABLE" ? (
-                      <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-600/20">
-                        Zero balance
-                      </span>
-                    ) : c.status === "NO_FEE_GENERATED" ? (
-                      <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 ring-1 ring-inset ring-neutral-500/20">
-                        No fee generated
-                      </span>
-                    ) : c.status === "OVERDUE" ? (
-                      <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
-                        Overdue
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                        Unpaid
-                      </span>
-                    )}
-                  </td>
-                  <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)] group-hover:bg-neutral-50 print:static print:shadow-none">
-                    <div className="inline-flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        disabled={openingLedger}
-                        onClick={() => void openLedger(c.studentId)}
-                        title="View student fee ledger"
-                        className="inline-flex h-8 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
-                      >
-                        Ledger
-                      </button>
-                      {c.status !== "PAID" && c.status !== "ZERO_BALANCE" && c.status !== "VOIDED" && c.status !== "NO_FEE_GENERATED" && c.status !== "FREE_ZERO_PAYABLE" && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCollect(c)}
-                          title="Collect payment"
-                          className="inline-flex h-8 items-center justify-center rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 motion-reduce:transition-none"
-                        >
-                          Collect
-                        </button>
-                      )}
-                      {c.paidAmount > 0 && (
-                        <button
-                          type="button"
-                          disabled={openingReceipt}
-                          onClick={() => void openReceipt(c.id)}
-                          title="View or print receipt"
-                          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
-                        >
-                          <Printer className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
-                          <span>Receipt</span>
-                        </button>
-                      )}
-                      {c.id !== c.studentId && c.status !== "VOIDED" && (
-                        <button
-                          type="button"
-                          onClick={() => handleVoidChallan(c)}
-                          title="Void Challan"
-                          className="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
-                        >
-                          Void
-                        </button>
-                      )}
+                      <p className="text-sm font-medium text-neutral-900">
+                        No fee challans match your current filters.
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        Try adjusting the search term, status tab, or academic filters above.
+                      </p>
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                filtered.map((c) => (
+                  <tr
+                    key={c.id}
+                    className="bg-white transition-colors hover:bg-neutral-50 motion-reduce:transition-none"
+                  >
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-neutral-800">
+                      <span title={c.challanNo}>{c.challanNo}</span>
+                    </td>
+                    <td className="min-w-[220px] px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <StudentAvatar
+                          student={{ _id: c.studentId, name: c.studentName }}
+                          size={34}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className="truncate text-sm font-semibold text-neutral-900"
+                            title={c.studentName}
+                          >
+                            {c.studentName}
+                          </div>
+                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+                            <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] font-medium text-neutral-700">
+                              {c.className}
+                              {c.sectionName ? ` · ${c.sectionName}` : ""}
+                            </span>
+                            <span className="shrink-0">Roll {c.rollNo}</span>
+                            <span
+                              className="min-w-0 truncate text-xs text-neutral-500"
+                              title={`Father: ${c.fatherName || "—"}${c.feeStructureTitle ? ` · ${c.feeStructureTitle}` : ""}`}
+                            >
+                              · {c.fatherName || "—"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-sm text-neutral-700">
+                      {c.month}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-neutral-600">
+                      {new Date(c.dueDate).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" })}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm tabular-nums text-neutral-600">
+                      PKR {formatPKR(c.previousBalance)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums text-neutral-800">
+                      PKR {formatPKR(c.currentCharges)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums">
+                      {Number(c.discount || 0) === 0 ? (
+                        <span className="text-neutral-400">—</span>
+                      ) : (
+                        <span className="text-emerald-700">-PKR {formatPKR(c.discount)}</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-medium tabular-nums text-amber-700">
+                      PKR {formatPKR(c.lateFee)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-neutral-900">
+                      PKR {formatPKR(c.totalAmount)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-emerald-700">
+                      PKR {formatPKR(c.paidAmount)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm font-semibold tabular-nums text-red-600">
+                      PKR {formatPKR(c.remainingAmount)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      {c.status === "PAID" ? (
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                          Paid
+                        </span>
+                      ) : c.status === "PARTIAL" || c.status === "PARTIALLY_PAID" ? (
+                        <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                          Partially paid
+                        </span>
+                      ) : c.status === "VOIDED" ? (
+                        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-600 ring-1 ring-inset ring-neutral-500/20">
+                          Voided
+                        </span>
+                      ) : c.status === "ZERO_BALANCE" || c.status === "FREE_ZERO_PAYABLE" ? (
+                        <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-600/20">
+                          Zero balance
+                        </span>
+                      ) : c.status === "NO_FEE_GENERATED" ? (
+                        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 ring-1 ring-inset ring-neutral-500/20">
+                          No fee generated
+                        </span>
+                      ) : c.status === "OVERDUE" ? (
+                        <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
+                          Overdue
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                          Unpaid
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={openingLedger}
+                          onClick={() => void openLedger(c.studentId)}
+                          title="View student fee ledger"
+                          className="inline-flex h-8 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
+                        >
+                          Ledger
+                        </button>
+                        {c.status !== "PAID" && c.status !== "ZERO_BALANCE" && c.status !== "VOIDED" && c.status !== "NO_FEE_GENERATED" && c.status !== "FREE_ZERO_PAYABLE" && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCollect(c)}
+                            title="Collect payment"
+                            className="inline-flex h-8 items-center justify-center rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 motion-reduce:transition-none"
+                          >
+                            Collect
+                          </button>
+                        )}
+                        {c.paidAmount > 0 && (
+                          <button
+                            type="button"
+                            disabled={openingReceipt}
+                            onClick={() => void openReceipt(c.id)}
+                            title="View or print receipt"
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
+                          >
+                            <Printer className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
+                            <span>Receipt</span>
+                          </button>
+                        )}
+                        {c.id !== c.studentId && c.status !== "VOIDED" && (
+                          <button
+                            type="button"
+                            onClick={() => handleVoidChallan(c)}
+                            title="Void Challan"
+                            className="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                          >
+                            Void
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Collect Payment Modal */}
@@ -907,4 +912,80 @@ export function FinanceCollectionWorkspace() {
 
               <div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
                 <div><label className="mb-1 block font-semibold text-zinc-700">Allocation mode</label><select value={allocationMode} onChange={event=>setAllocationMode(event.target.value as "MANUAL"|"OLDEST_FIRST")} className="w-full rounded-lg border bg-white p-2"><option value="MANUAL">Manual month-wise amounts</option><option value="OLDEST_FIRST">Auto allocate oldest first</option></select></div>
-                {allocationMode==="OLDEST_FIRST"&&<><div><label className="mb-1 block font-semibold text-zinc-700">Total received (PKR)</label><input type="number" min="0.01" step="0.01" value={autoReceivedAmount} onChange={event=>setAutoReceivedAmount(event.target.value)} className="w-full rounded-lg border bg-white p-2 text-right font-mono" /></div><button type="button" onClick={()=>{try{const selected=collectionObligations.filter(row=>selectedObligationIds.includes(String(row._id))).slice().sort((a,b)=>new Date(a.dueDate).getTime()-new Date(b.dueDate).getTime()).map(row
+                {allocationMode==="OLDEST_FIRST"&&<><div><label className="mb-1 block font-semibold text-zinc-700">Total received (PKR)</label><input type="number" min="0.01" step="0.01" value={autoReceivedAmount} onChange={event=>setAutoReceivedAmount(event.target.value)} className="w-full rounded-lg border bg-white p-2 text-right font-mono" /></div><button type="button" onClick={()=>{try{const selected=collectionObligations.filter(row=>selectedObligationIds.includes(String(row._id))).slice().sort((a,b)=>new Date(a.dueDate).getTime()-new Date(b.dueDate).getTime()).map(row=>{const id=String(row._id),fine=Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR??0),fineOriginal=Number(row.fineAdjustmentLimitPKR||0),discount=Number(discountAdjustments[id]||0);return{id,outstandingPKR:Number(row.payableAmountPKR||0),outstandingPrincipalPKR:Math.max(0,Number(row.payableAmountPKR||0)-fineOriginal),outstandingFinePKR:fineOriginal,discountPKR:discount,fineWaiverPKR:fineOriginal-fine};});const distributed=allocateOldestFirst(selected,Number(autoReceivedAmount||0));setObligationAmounts(current=>({...current,...Object.fromEntries(distributed.map(item=>[item.id,item.receivedPKR]))}));setComponentModeIds([]);setAllocationMode("MANUAL");}catch(error:any){setLoadError(error.message||"Unable to allocate payment.");}}} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">Apply allocation</button></>}
+              </div>
+
+              <div className="max-h-52 overflow-y-auto rounded-xl border border-zinc-200 divide-y divide-zinc-100">
+                {loadingObligations && <p className="p-3 text-sm text-zinc-500">Loading authorized outstanding fee records…</p>}
+                {!loadingObligations && !collectionObligations.length && <p className="p-3 text-sm text-zinc-500">No outstanding fee obligations were found for this student.</p>}
+                {collectionObligations.map((row:any) => { const id=String(row._id), checked=selectedObligationIds.includes(id); return <div key={id} className="flex items-center gap-3 p-3 text-xs">
+                  <input aria-label={`Select ${row.challanNumber}`} type="checkbox" checked={checked} onChange={event=>setSelectedObligationIds(current=>event.target.checked?[...current,id]:current.filter(value=>value!==id))} />
+                  <div className="min-w-0 flex-1"><p className="font-bold text-zinc-900">{feeMonthLabel(row.monthKey)} · {row.challanNumber}</p><p className="text-zinc-500">{row.status} · Remaining PKR {formatPKR(row.payableAmountPKR)} · {row.components?.map((item:any)=>item.label).join(", ")}</p>
+                    {checked&&Number(row.fineAdjustmentLimitPKR)>0&&<div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-amber-800">Late fine PKR {formatPKR(row.fineAdjustmentLimitPKR)} →</label><input aria-label={`Adjusted fine for ${row.challanNumber}`} disabled={!canAdjustFees} type="number" min="0" max={row.fineAdjustmentLimitPKR} step="0.01" value={fineAdjustments[id] ?? row.fineAdjustmentLimitPKR} onChange={event=>{const amount=Math.min(Number(row.fineAdjustmentLimitPKR),Math.max(0,Number(event.target.value)));const waived=Number(row.fineAdjustmentLimitPKR)-amount;setFineAdjustments(current=>({...current,[id]:amount}));setObligationAmounts(current=>({...current,[id]:Math.min(Number(current[id]||row.payableAmountPKR),Math.max(0,Number(row.payableAmountPKR)-waived-Number(discountAdjustments[id]||0)))}));}} className="w-24 rounded border p-1 text-right font-mono disabled:opacity-50" />{Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR)<Number(row.fineAdjustmentLimitPKR)&&<input aria-label={`Fine adjustment reason for ${row.challanNumber}`} required maxLength={500} value={fineReasons[id]||""} onChange={event=>setFineReasons(current=>({...current,[id]:event.target.value}))} placeholder="Reason required" className="min-w-36 rounded border p-1" />}{!canAdjustFees&&<small className="text-zinc-500">fees.update permission required to adjust</small>}</div>}
+                    {checked&&<div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-emerald-800">Discount PKR</label><input aria-label={`Discount for ${row.challanNumber}`} disabled={!canAdjustFees} type="number" min="0" max={Math.max(0,Number(row.principalOutstandingPKR||0))} step="0.01" value={discountAdjustments[id]||""} onChange={event=>{const discount=Math.min(Number(row.principalOutstandingPKR||0),Math.max(0,Number(event.target.value)));setDiscountAdjustments(current=>({...current,[id]:discount}));const fineWaiver=Number(row.fineAdjustmentLimitPKR||0)-Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR??0);setObligationAmounts(current=>({...current,[id]:Math.min(Number(current[id]||row.payableAmountPKR),Math.max(0,Number(row.payableAmountPKR)-fineWaiver-discount))}));}} className="w-28 rounded border p-1 text-right font-mono disabled:opacity-50" />{Number(discountAdjustments[id]||0)>0&&<input aria-label={`Discount reason for ${row.challanNumber}`} required maxLength={500} value={discountReasons[id]||""} onChange={event=>setDiscountReasons(current=>({...current,[id]:event.target.value}))} placeholder="Discount reason required" className="min-w-40 rounded border p-1" />}{!canAdjustFees&&<small className="text-zinc-500">fees.update permission required to adjust</small>}</div>}
+                  </div>
+                  <div className="w-36 shrink-0 text-right">
+                    {checked&&row.componentAllocationAvailable!==false&&<button type="button" className="mb-1 text-[10px] font-semibold text-blue-700 underline" onClick={()=>setComponentModeIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id])}>{componentModeIds.includes(id)?"Use single amount":"Allocate by fee type"}</button>}{checked&&row.componentAllocationAvailable===false&&<p className="mb-1 text-[10px] text-zinc-500">Prior fee type split is unavailable</p>}
+                    {!componentModeIds.includes(id)?<input aria-label={`Payment for ${row.challanNumber}`} type="number" min="0" max={Math.max(0,Number(row.payableAmountPKR)-(Number(row.fineAdjustmentLimitPKR||0)-Number(fineAdjustments[id] ?? Number(row.fineAdjustmentLimitPKR||0)))-Number(discountAdjustments[id]||0))} step="0.01" disabled={!checked} value={obligationAmounts[id] ?? row.payableAmountPKR} onChange={event=>setObligationAmounts(current=>({...current,[id]:Number(event.target.value)}))} className="w-full rounded border p-2 text-right font-mono disabled:opacity-40" />:<div className="space-y-1 text-left">{(row.components||[]).map((component:any)=>{const value=Number(componentAmounts[id]?.[component.key]||0);const otherTotal=Object.entries(componentAmounts[id]||{}).filter(([key])=>key!==component.key).reduce((sum,entry)=>sum+Number(entry[1]||0),0);const fineLimit=Number(row.fineAdjustmentLimitPKR||0),fineAdjusted=Number(fineAdjustments[id]??fineLimit),adjustedBalance=Number(row.payableAmountPKR)-(fineLimit-fineAdjusted)-Number(discountAdjustments[id]||0);const componentAvailable=component.key==="lateFine"?Math.min(fineAdjusted,Number(component.availableAmountPKR??component.originalAmountPKR??0)):Number(component.availableAmountPKR??component.originalAmountPKR??0);const max=Math.max(0,Math.min(componentAvailable,adjustedBalance-otherTotal));return <label key={component.key} className="flex items-center justify-between gap-1"><span className="truncate text-[10px]">{component.label}</span><input aria-label={`${component.label} payment for ${row.challanNumber}`} type="number" min="0" max={max} step="0.01" value={value||""} onChange={event=>{const amount=Math.min(max,Math.max(0,Number(event.target.value)));setComponentAmounts(current=>({...current,[id]:{...(current[id]||{}),[component.key]:amount}}));}} className="w-20 rounded border p-1 text-right font-mono" /></label>})}<p className="text-right text-[10px] font-bold">PKR {formatPKR(Object.values(componentAmounts[id]||{}).reduce((sum,value)=>sum+Number(value||0),0))}</p></div>}
+                  </div>
+                </div>; })}
+              </div>
+
+              <form
+                onSubmit={handleCollectSubmit}
+                className="space-y-4 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-zinc-700 uppercase mb-1">Payment Date</label>
+                  <input type="date" required value={paymentDate} max={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date())} onChange={e => setPaymentDate(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" />
+                </div>
+                <div>
+                  <label className="block font-bold text-zinc-700 uppercase mb-1">
+                    Payment Method
+                  </label>
+                  <select
+                    value={payMethod}
+                    onChange={(e: any) => setPayMethod(e.target.value)}
+                    className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50 focus:outline-none font-bold text-zinc-900"
+                  >
+                    <option value="Cash">Cash Counter Collection</option>
+                    <option value="Bank Transfer">Bank Online Transfer</option>
+                    <option value="Online">Credit/Debit Card Online</option>
+                    <option value="Cheque">Bank Cheque / Pay Order</option>
+                    <option value="Other">Other Gateway</option>
+                  </select>
+                </div>
+
+                {payMethod !== "Cash" && <div><label className="block font-bold text-zinc-700 uppercase mb-1">Payment Reference (optional)</label><input maxLength={160} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" placeholder="Bank / cheque / transaction reference" /></div>}
+                <div><label className="block font-bold text-zinc-700 uppercase mb-1">Remarks (optional)</label><textarea maxLength={500} value={paymentRemarks} onChange={e=>setPaymentRemarks(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" rows={2} /></div>
+
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedChallan(null)}
+                    className="px-4 py-2 font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || loadingObligations || !selectedObligationIds.length || collectionObligations.length===0}
+                    className="px-4 py-2 font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors shadow-xs"
+                  >
+                    {submitting ? "Processing..." : "Confirm & Collect Payment"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </Presence>
+      {receipt && <FinancialDocumentPreview challan={receipt.challanId} payment={receipt} onClose={() => setReceipt(null)} />}
+      <Presence show={Boolean(ledger)} kind="modal">
+        {ledger && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Student fee ledger" className="max-h-[90vh] w-full max-w-5xl overflow-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3 border-b pb-3"><div><h2 className="text-lg font-bold">Student fee ledger</h2><p className="text-sm text-zinc-500">{ledger.student?.name} · {ledger.student?.className} · Roll {ledger.student?.rollNumber}</p></div><button onClick={()=>setLedger(null)} className="rounded-lg border px-3 py-2 text-sm">Close</button></div><div className="my-4 grid gap-3 sm:grid-cols-3">{[["Charged",ledger.summary?.totalCharged],["Paid",ledger.summary?.totalPaid],["Outstanding",ledger.summary?.remainingBalance],["Current month",ledger.summary?.currentMonthPayable],["Previous months",ledger.summary?.previousMonthsOutstanding],["Late fines",ledger.summary?.outstandingLateFines],["Payments received",ledger.summary?.totalPaymentsReceived]].map(([label,value])=><div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-zinc-500">{label}</p><strong>PKR {formatPKR(Number(value||0))}</strong></div>)}</div><h3 className="mb-2 font-semibold">Month-wise fee history</h3><div className="mb-5 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-zinc-50"><tr>{["Month / type","Original","Concession","Fine","Net payable","Paid","Remaining","Due date","Payment date","Status","Receipt"].map(x=><th className="p-2" key={x}>{x}</th>)}</tr></thead><tbody>{(ledger.challans||[]).map((row:any)=><tr className="border-t" key={row._id}><td className="p-2">{feeMonthLabel(row.monthKey)} · {row.feeStructureTitle||row.feeBreakdown?.feeType||"Fee"}<small className="block text-zinc-500">{row.academicSession}</small></td><td className="p-2">{formatPKR(row.originalFeeAmountPKR)}</td><td className="p-2">{formatPKR(row.concessionsPKR)}</td><td className="p-2">{formatPKR(row.fineAmountPKR)}</td><td className="p-2">{formatPKR(row.netPayablePKR)}</td><td className="p-2">{formatPKR(row.amountPaidPKR)}</td><td className="p-2 font-semibold">{formatPKR(row.outstandingPKR)}</td><td className="p-2">{row.dueDate?new Date(row.dueDate).toLocaleDateString():"—"}</td><td className="p-2">{row.lastPaymentDate?new Date(row.lastPaymentDate).toLocaleDateString():"—"}</td><td className="p-2">{row.paymentStatus}</td><td className="p-2">{row.amountPaidPKR>0&&<button onClick={()=>void openReceipt(String(row._id))} className="underline">View receipt</button>}</td></tr>)}</tbody></table></div><h3 className="mb-2 font-semibold">Payment transaction history</h3><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-zinc-50"><tr>{["Date","Receipt","Challan","Method / reference","Amount PKR","Collected by",""].map((x,index)=><th className="p-2" key={`${x}-${index}`}>{x}</th>)}</tr></thead><tbody>{(ledger.payments||[]).map((payment:any)=><tr className="border-t" key={payment._id}><td className="p-2">{new Date(payment.paidAt).toLocaleDateString()}</td><td className="p-2 font-mono">{payment.collectionReceiptNumber||payment.receiptNumber}</td><td className="p-2 font-mono">{ledger.challans?.find((row:any)=>String(row._id)===String(payment.challanId))?.challanNumber}</td><td className="p-2">{payment.paymentMethod}{payment.transactionReference?` · ${payment.transactionReference}`:""}</td><td className="p-2 font-semibold">PKR {formatPKR(payment.amountPKR)}</td><td className="p-2">{payment.collectedByUserName||"—"}</td><td className="p-2"><button disabled={openingReceipt} onClick={()=>void openReceiptByPayment(String(payment._id))} className="underline disabled:opacity-50">Receipt</button></td></tr>)}</tbody></table></div>{!(ledger.payments||[]).length&&<p className="py-5 text-sm text-zinc-500">No payments recorded for this student yet.</p>}</section></div>}
+      </Presence>
+    </div>
+  );
+}
+

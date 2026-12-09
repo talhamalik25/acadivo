@@ -1,5 +1,5 @@
 "use client";
-import {RecordFilters,matchesRecordSearch} from "./RecordFilters";
+import { RecordFilters, matchesRecordSearch } from "./RecordFilters";
 import { challanPrintGroups } from "@/lib/fee-math";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
@@ -9,9 +9,40 @@ import { confirmAction } from "./ConfirmationHost";
 import { StudentAvatar } from "./StudentAvatar";
 import { PhotoRecordPicker } from "./PhotoRecordPicker";
 import { BulkImportModal } from "./BulkImportModal";
-import { Download, Eye, FileSpreadsheet, Printer } from "lucide-react";
+import { ChevronDown, Download, Eye, FileSpreadsheet, Printer, ReceiptText, Search } from "lucide-react";
 import { filterOptionsByParent } from "@/lib/record-filter-options";
-import { TableScroll } from "@/components/TableScroll";
+
+const formatFeeMonthDisplay = (value: string) => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || "").trim());
+  if (!match) return value || "—";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+};
+
+const CHALLAN_STATUS_LABELS: Record<string, string> = {
+  PAID: "Paid",
+  UNPAID: "Unpaid",
+  PARTIALLY_PAID: "Partially paid",
+  PARTIAL: "Partially paid",
+  OVERDUE: "Overdue",
+  FREE_ZERO_PAYABLE: "Free / zero payable",
+  ZERO_BALANCE: "Zero balance",
+  CANCELLED: "Cancelled",
+};
+
+const formatChallanStatusLabel = (status: string) =>
+  CHALLAN_STATUS_LABELS[status] ||
+  status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replaceAll("_", " ");
+
+const challanStatusBadgeClass = (status: string) => {
+  if (status === "PAID") return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20";
+  if (status === "UNPAID") return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20";
+  if (status === "PARTIAL" || status === "PARTIALLY_PAID") return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20";
+  if (status === "OVERDUE") return "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20";
+  return "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-500/20";
+};
 export default function ChallanWorkspace() {
   const [pdfUrl, setPdfUrl] = useState("");
   const [pdfReady, setPdfReady] = useState(false);
@@ -281,8 +312,11 @@ export default function ChallanWorkspace() {
   const duplicateDirectorySections=new Map<string,number>();for(const item of filteredDirectorySections){const key=`${item.classId}:${item.name}`;duplicateDirectorySections.set(key,(duplicateDirectorySections.get(key)||0)+1);}
   const sectionOptions=filteredDirectorySections.map((item:any)=>{const klass=(options.classes||[]).find((row:any)=>String(row._id)===String(item.classId));const repeated=duplicateDirectorySections.get(`${item.classId}:${item.name}`)!>1;const label=directoryFilters.classId==="ALL"?`${klass?.name||"Class"} · ${item.name}`:item.name;return{value:String(item._id),label:repeated?`${label} · ${String(item._id).slice(-4)}`:label};});
   function viewNewlyGenerated(){const session=options.sessions.find((item:any)=>String(item._id)===form.academicSessionId)?.name||"ALL";setDirectoryFilters(current=>({...current,academicSession:session,month:form.month||"ALL",classId:form.classId==="ALL"?"ALL":form.classId,sectionId:form.sectionId||"ALL"}));setDirectoryPage(0);setSelectedGenerated([]);setGeneratedViewAction(false);setActiveTab("generated");}
+  const controlClass =
+    "h-10 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 font-sans text-sm font-normal text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:bg-neutral-50 disabled:text-neutral-500 motion-reduce:transition-none";
+
   return (
-    <main className="space-y-5">
+    <main className="space-y-5 font-sans">
       {bulkOpen && (
         <BulkImportModal
           entity="feeChallans"
@@ -290,129 +324,720 @@ export default function ChallanWorkspace() {
           onImported={() => {}}
         />
       )}
-      <header className="border-l-4 border-red-600 bg-[#f2f0ed] px-5 py-6 sm:px-7 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-red-700">
-          Finance  -  Fee collection
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">Fee challans</h1>
-        <div>
-          <p className="mt-1 text-sm text-zinc-500">
+      <header className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-xl border border-neutral-200 bg-white px-5 py-4 shadow-sm">
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-red-600" />
+        <div className="pl-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-600">
+            Finance · Fee collection
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold text-neutral-900">Fee challans</h1>
+          <p className="mt-1 text-sm text-neutral-500">
             Individual and class printing · Uses the active School Document Template
           </p>
         </div>
         <button
           type="button"
           onClick={() => setBulkOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-bold text-zinc-800 shadow-sm hover:bg-zinc-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
         >
-          <FileSpreadsheet size={15} className="text-emerald-600" />
+          <FileSpreadsheet size={16} className="text-emerald-600" aria-hidden="true" />
           Bulk Upload Challans
         </button>
       </header>
-      <div role="tablist" aria-label="Fee challan workspaces" className="flex flex-wrap gap-2 border-b border-zinc-200">
-        <button role="tab" aria-selected={activeTab==="generated"} onClick={()=>setActiveTab("generated")} className={`border-b-2 px-4 py-3 text-sm font-semibold ${activeTab==="generated"?"border-red-600 text-red-700":"border-transparent text-zinc-500 hover:text-zinc-900"}`}>Generated Challans</button>
-        <button role="tab" aria-selected={activeTab==="generate"} onClick={()=>setActiveTab("generate")} className={`border-b-2 px-4 py-3 text-sm font-semibold ${activeTab==="generate"?"border-red-600 text-red-700":"border-transparent text-zinc-500 hover:text-zinc-900"}`}>Generate New Challans</button>
+
+      <div
+        role="tablist"
+        aria-label="Fee challan workspaces"
+        className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-neutral-100 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "generated"}
+          onClick={() => setActiveTab("generated")}
+          className={`rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+            activeTab === "generated"
+              ? "bg-red-600 text-white shadow-xs"
+              : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
+          }`}
+        >
+          Generated Challans
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "generate"}
+          onClick={() => setActiveTab("generate")}
+          className={`rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+            activeTab === "generate"
+              ? "bg-red-600 text-white shadow-xs"
+              : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
+          }`}
+        >
+          Generate New Challans
+        </button>
       </div>
+
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
         >
           {error}
         </p>
       )}
       {notice && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm"><span>{notice}</span>{generatedViewAction&&<button type="button" onClick={viewNewlyGenerated} className="rounded border border-emerald-700 px-3 py-1.5 font-semibold text-emerald-900">View Generated Challans</button>}</div>
-      )}
-      {activeTab==="generated"&&<section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Saved challans</h2><p className="text-sm text-zinc-500">Historical records are loaded from your school’s database. Reprinting does not generate new financial obligations.</p></div><span className="text-sm text-zinc-500">{directoryTotal.toLocaleString()} records</span></div>
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="finance-filter-field">Academic session<select value={directoryFilters.academicSession} onChange={e=>changeDirectoryFilter("academicSession",e.target.value)} className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm"><option value="ALL">All sessions</option>{(options.sessions||[]).map((item:any)=><option value={item.name} key={item._id}>{item.name}</option>)}</select></label>
-          <label className="finance-filter-field">Fee month<div className="flex min-w-0 gap-2"><input type="month" value={directoryFilters.month==="ALL"?"":directoryFilters.month} onChange={e=>changeDirectoryFilter("month",e.target.value||"ALL")} className="finance-filter-control min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 text-sm"/><button type="button" className="h-11 shrink-0 rounded-md border border-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-50" onClick={()=>changeDirectoryFilter("month","ALL")}>All Months</button></div></label>
-          <label className="finance-filter-field">Class category<select value={directoryFilters.classCategoryId} onChange={e=>{setDirectoryFilters(current=>({...current,classCategoryId:e.target.value,classId:"ALL",sectionId:"ALL"}));setDirectoryPage(0);setSelectedGenerated([]);}} className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm"><option value="ALL">All categories</option>{categoryOptions.filter((item:any)=>item.id!=="ALL").map((item:any)=><option key={item.id} value={item.id}>{categoryNameCounts.get(item.name)!>1?`${item.name} · ${item.id.slice(-4)}`:item.name}</option>)}</select></label>
-          <label className="finance-filter-field">Class<select value={directoryFilters.classId} onChange={e=>{setDirectoryFilters(current=>({...current,classId:e.target.value,sectionId:"ALL"}));setDirectoryPage(0);setSelectedGenerated([]);}} className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm"><option value="ALL">All classes</option>{generatedClassOptions.map((item:any)=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-          <label className="finance-filter-field">Section<select value={directoryFilters.sectionId} onChange={e=>changeDirectoryFilter("sectionId",e.target.value)} className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm"><option value="ALL">All sections</option>{sectionOptions.map((item:any)=><option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-          <label className="finance-filter-field">Payment status<select value={directoryFilters.status} onChange={e=>changeDirectoryFilter("status",e.target.value)} className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm">{[["ALL","All statuses"],["PAID","Paid"],["UNPAID","Unpaid"],["PARTIALLY_PAID","Partially paid"],["OVERDUE","Overdue"],["FREE_ZERO_PAYABLE","Free / zero payable"],["CANCELLED","Cancelled"]].map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="finance-filter-field sm:col-span-2">Search challans<input value={directoryFilters.search} onChange={e=>changeDirectoryFilter("search",e.target.value)} placeholder="Roll number, student, student ID, father, challan number" className="finance-filter-control w-full min-w-0 rounded-md border border-zinc-300 bg-white px-3 text-sm"/></label>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 border-y py-3 text-xs">
-          <button type="button" disabled={directoryLoading||!directoryRows.length} onClick={()=>setSelectedGenerated(current=>Array.from(new Set([...current,...directoryRows.map(row=>String(row._id))])))} className="rounded border px-3 py-2 disabled:opacity-50">Select this page</button>
-          <button type="button" disabled={directoryLoading||!directoryTotal} onClick={()=>void selectAllMatchingGenerated()} className="rounded border px-3 py-2 disabled:opacity-50">Select all matching filters ({directoryTotal})</button>
-          <button type="button" disabled={directoryLoading||!selectedGenerated.length} onClick={()=>setSelectedGenerated([])} className="rounded border px-3 py-2 disabled:opacity-50">Clear selection</button>
-          <button type="button" disabled={busy||!selectedGenerated.length} onClick={()=>void printGeneratedSelection()} className="inline-flex items-center gap-2 rounded bg-school-primary px-3 py-2 font-semibold text-white disabled:opacity-50"><Printer size={15}/>Print {selectedGenerated.length} selected</button>
-          <button type="button" disabled={busy||!selectedGenerated.length} onClick={()=>void downloadGeneratedSelection()} className="inline-flex items-center gap-2 rounded border bg-white px-3 py-2 font-semibold disabled:opacity-50"><Download size={15}/>Download selected PDF</button>
-          <span className="ml-auto text-zinc-500">Selected: {selectedGenerated.length}</span>
-        </div>
-        <div className="finance-challan-scroll min-w-0 max-w-full overflow-hidden rounded-lg border">
-          <TableScroll label="Generated fee challans">
-            <table className="finance-challan-table table-fixed w-full min-w-[1720px] text-left text-xs">
-              <colgroup><col style={{width:48}}/><col style={{width:230}}/><col style={{width:110}}/><col style={{width:250}}/><col style={{width:130}}/><col style={{width:120}}/><col style={{width:140}}/><col style={{width:140}}/><col style={{width:150}}/><col style={{width:170}}/><col style={{width:232}}/></colgroup>
-              <thead className="bg-zinc-900 text-white"><tr><th className="p-2.5 align-middle"><input className="align-middle" aria-label="Select all challans on this page" type="checkbox" checked={directoryRows.length>0&&directoryRows.every(row=>selectedGenerated.includes(String(row._id)))} onChange={e=>setSelectedGenerated(current=>e.target.checked?Array.from(new Set([...current,...directoryRows.map(row=>String(row._id))])):current.filter(id=>!directoryRows.some(row=>String(row._id)===id)))} /></th>{["Challan number","Roll number","Student","Class / section","Fee month","Payable PKR","Paid PKR","Remaining PKR","Status","Actions"].map(label=><th className="p-2.5 align-middle" key={label}>{label}</th>)}</tr></thead>
-              <tbody className="divide-y">{directoryLoading?<tr><td colSpan={11} className="p-8 text-center text-zinc-500">Loading saved challans…</td></tr>:directoryRows.length===0?<tr><td colSpan={11} className="p-8 text-center text-zinc-500">No generated challans match these filters.</td></tr>:directoryRows.map(row=><tr key={row._id} className="hover:bg-zinc-50"><td className="p-2.5 align-middle"><input className="align-middle" aria-label={`Select challan ${row.challanNumber}`} type="checkbox" checked={selectedGenerated.includes(String(row._id))} onChange={e=>setSelectedGenerated(current=>e.target.checked?[...current,String(row._id)]:current.filter(id=>id!==String(row._id)))}/></td><td className="p-2.5 align-middle font-mono font-semibold">{row.challanNumber}</td><td className="p-2.5 align-middle whitespace-nowrap">{row.rollNumber||"—"}</td><td className="p-2.5 align-middle"><strong className="block break-words">{row.studentName}</strong><small className="mt-1 block break-words text-zinc-500">Student ID: {row.studentIdLabel||row.admissionNumber||"—"}</small><small className="block break-words text-zinc-500">Father: {row.fatherName||"—"}</small></td><td className="p-2.5 align-middle">{row.className}{row.sectionName?` / ${row.sectionName}`:""}<small className="block text-zinc-500">{row.academicSession||"—"}</small></td><td className="p-2.5 align-middle whitespace-nowrap">{row.month}</td><td className="p-2.5 text-right align-middle font-mono tabular-nums">PKR {Number(row.payableAmountPKR||0).toLocaleString("en-PK",{minimumFractionDigits:2})}</td><td className="p-2.5 text-right align-middle font-mono tabular-nums">PKR {Number(row.paidAmountPKR||0).toLocaleString("en-PK",{minimumFractionDigits:2})}</td><td className="p-2.5 text-right align-middle font-mono font-semibold tabular-nums">PKR {Number(row.remainingAmountPKR||0).toLocaleString("en-PK",{minimumFractionDigits:2})}</td><td className="p-2.5 align-middle"><span className="inline-flex rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-semibold text-zinc-700">{String(row.directoryStatus||row.status).replaceAll("_"," ")}</span></td><td className="p-2.5 align-middle whitespace-nowrap"><div className="flex flex-nowrap items-center gap-1"><button type="button" title="View challan" aria-label={`View challan ${row.challanNumber}`} disabled={busy} onClick={()=>void viewGeneratedRow(row)} className="inline-flex items-center gap-1 rounded border px-2 py-1.5 font-semibold disabled:opacity-50"><Eye size={14}/>View</button><button type="button" title="Print challan" aria-label={`Print challan ${row.challanNumber}`} disabled={busy} onClick={()=>void printGeneratedRow(row)} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1.5 font-semibold text-red-800 disabled:opacity-50"><Printer size={14}/>Print</button><button type="button" title="Download challan PDF" aria-label={`Download challan ${row.challanNumber}`} disabled={busy} onClick={()=>void downloadGeneratedChallan(row)} className="inline-flex items-center gap-1 rounded border px-2 py-1.5 font-semibold disabled:opacity-50"><Download size={14}/>Download</button></div></td></tr>)}</tbody>
-            </table>
-          </TableScroll>
-        </div>
-        <div className="flex items-center justify-between"><span className="text-xs text-zinc-500">Page {directoryPage+1} of {Math.max(1,Math.ceil(directoryTotal/50))}</span><div className="flex gap-2"><button type="button" disabled={directoryPage===0||directoryLoading} onClick={()=>setDirectoryPage(page=>Math.max(0,page-1))} className="rounded border px-3 py-2 text-sm disabled:opacity-40">Previous</button><button type="button" disabled={(directoryPage+1)*50>=directoryTotal||directoryLoading} onClick={()=>setDirectoryPage(page=>page+1)} className="rounded border px-3 py-2 text-sm disabled:opacity-40">Next</button></div></div>
-      </section>}
-      {renderFailures.length > 0 && <section aria-label="Challans needing another layout" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><h2 className="font-semibold">Some challans need a larger print cell</h2><p>The valid records remain available in the PDF. Retry an affected challan using one copy per A4 page; this is a preview-only layout and does not change saved templates.</p>{renderFailures.map((failure:any)=><div key={failure.challanId} className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-2"><span>{failure.challanNumber} · {failure.field}</span><button type="button" disabled={busy} onClick={()=>void retryWithSuggestedLayout(failure)} className="rounded border border-amber-700 px-3 py-1.5 font-medium disabled:opacity-50">Retry on one copy per page</button></div>)}</section>}
-      {activeTab==="generate"&&<section className="space-y-5 rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
-        <div className="border-b border-zinc-100 pb-4">
-          <h2 className="font-semibold text-zinc-900">
-            01  -  Choose the billing group
-          </h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Load a class and month to select students, generate challans or
-            print saved invoices.
-          </p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            ["academicSessionId", "Academic session", options.sessions],
-            ["classId", "Class", options.classes],
-            [
-              "sectionId",
-              "Section",
-              options.sections.filter((s: any) => s.classId === form.classId),
-            ],
-          ].map(([k, label, list]: any) => (
-            <label key={k} className="grid gap-1 text-xs font-semibold">
-              {label}
-              <select
-                disabled={busy || (k === "sectionId" && form.classId === "ALL")}
-                value={(form as any)[k]}
-                onChange={(e) => change(k, e.target.value)}
-                className="min-h-11 min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100"
-              >
-                <option value="">
-                  {k === "sectionId" ? "All sections" : "Choose " + label}
-                </option>
-                {k === "classId" && <option value="ALL">Entire school · all classes</option>}
-                {list.map((r: any) => (
-                  <option key={r._id} value={r._id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <label className="grid gap-1 text-xs font-semibold">
-            Fee month
-            <input
-              type="month"
-              disabled={busy}
-              value={form.month}
-              onChange={(e) => change("month", e.target.value)}
-              className="min-h-11 min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100"
-            />
-          </label>
-        </div>
-        <button
-          disabled={busy || !form.classId || !form.academicSessionId}
-          onClick={() => void load()}
-          className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
         >
-          Load class students & saved challans
-        </button>
+          <span>{notice}</span>
+          {generatedViewAction && (
+            <button
+              type="button"
+              onClick={viewNewlyGenerated}
+              className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 motion-reduce:transition-none"
+            >
+              View Generated Challans
+            </button>
+          )}
+        </div>
+      )}
+
+      {activeTab === "generated" && (
+        <div className="space-y-4">
+          {/* Filters Card */}
+          <section
+            aria-label="Search and filters"
+            className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs sm:p-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-neutral-900">Saved challans</h2>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Historical records are loaded from your school’s database. Reprinting does not generate new financial obligations.
+                </p>
+              </div>
+              <span className="text-xs text-neutral-500">
+                {directoryTotal.toLocaleString()} records
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block w-full">
+                <span className="mb-1 block text-xs font-medium text-neutral-600">
+                  Search challans
+                </span>
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={directoryFilters.search}
+                    onChange={(e) => changeDirectoryFilter("search", e.target.value)}
+                    placeholder="Search by roll number, student name, student ID, father name, or challan number"
+                    className={`${controlClass} pl-9`}
+                  />
+                </div>
+              </label>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+                <label className="block min-w-0">
+                  <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                    Academic session
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={directoryFilters.academicSession}
+                      onChange={(e) => changeDirectoryFilter("academicSession", e.target.value)}
+                      className={`${controlClass} appearance-none truncate pr-8`}
+                    >
+                      <option value="ALL">All sessions</option>
+                      {(options.sessions || []).map((item: any) => (
+                        <option value={item.name} key={item._id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+
+                <div className="min-w-0">
+                  <label className="block">
+                    <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                      Fee month
+                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <input
+                        type="month"
+                        value={directoryFilters.month === "ALL" ? "" : directoryFilters.month}
+                        onChange={(e) => changeDirectoryFilter("month", e.target.value || "ALL")}
+                        className={`${controlClass} flex-1 px-2.5`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => changeDirectoryFilter("month", "ALL")}
+                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                      >
+                        All Months
+                      </button>
+                    </div>
+                  </label>
+                </div>
+
+                <label className="block min-w-0">
+                  <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                    Class category
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={directoryFilters.classCategoryId}
+                      onChange={(e) => {
+                        setDirectoryFilters((current) => ({
+                          ...current,
+                          classCategoryId: e.target.value,
+                          classId: "ALL",
+                          sectionId: "ALL",
+                        }));
+                        setDirectoryPage(0);
+                        setSelectedGenerated([]);
+                      }}
+                      className={`${controlClass} appearance-none truncate pr-8`}
+                    >
+                      <option value="ALL">All categories</option>
+                      {categoryOptions
+                        .filter((item: any) => item.id !== "ALL")
+                        .map((item: any) => (
+                          <option key={item.id} value={item.id}>
+                            {categoryNameCounts.get(item.name)! > 1
+                              ? `${item.name} · ${item.id.slice(-4)}`
+                              : item.name}
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+
+                <label className="block min-w-0">
+                  <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                    Class
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={directoryFilters.classId}
+                      onChange={(e) => {
+                        setDirectoryFilters((current) => ({
+                          ...current,
+                          classId: e.target.value,
+                          sectionId: "ALL",
+                        }));
+                        setDirectoryPage(0);
+                        setSelectedGenerated([]);
+                      }}
+                      className={`${controlClass} appearance-none truncate pr-8`}
+                    >
+                      <option value="ALL">All classes</option>
+                      {generatedClassOptions.map((item: any) => (
+                        <option value={item.id} key={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+
+                <label className="block min-w-0">
+                  <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                    Section
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={directoryFilters.sectionId}
+                      onChange={(e) => changeDirectoryFilter("sectionId", e.target.value)}
+                      className={`${controlClass} appearance-none truncate pr-8`}
+                    >
+                      <option value="ALL">All sections</option>
+                      {sectionOptions.map((item: any) => (
+                        <option value={item.value} key={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+
+                <label className="block min-w-0">
+                  <span className="mb-1 block truncate text-xs font-medium text-neutral-600">
+                    Payment status
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={directoryFilters.status}
+                      onChange={(e) => changeDirectoryFilter("status", e.target.value)}
+                      className={`${controlClass} appearance-none truncate pr-8`}
+                    >
+                      {[
+                        ["ALL", "All statuses"],
+                        ["PAID", "Paid"],
+                        ["UNPAID", "Unpaid"],
+                        ["PARTIALLY_PAID", "Partially paid"],
+                        ["OVERDUE", "Overdue"],
+                        ["FREE_ZERO_PAYABLE", "Free / zero payable"],
+                        ["CANCELLED", "Cancelled"],
+                      ].map(([value, label]) => (
+                        <option value={value} key={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={directoryLoading || !directoryRows.length}
+                  onClick={() =>
+                    setSelectedGenerated((current) =>
+                      Array.from(new Set([...current, ...directoryRows.map((row) => String(row._id))])),
+                    )
+                  }
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  Select this page
+                </button>
+                <button
+                  type="button"
+                  disabled={directoryLoading || !directoryTotal}
+                  onClick={() => void selectAllMatchingGenerated()}
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  Select all matching filters ({directoryTotal})
+                </button>
+                <button
+                  type="button"
+                  disabled={directoryLoading || !selectedGenerated.length}
+                  onClick={() => setSelectedGenerated([])}
+                  className="inline-flex h-9 items-center justify-center rounded-lg px-3 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  Clear selection
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !selectedGenerated.length}
+                  onClick={() => void printGeneratedSelection()}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  <Printer size={15} aria-hidden="true" />
+                  Print {selectedGenerated.length} selected
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !selectedGenerated.length}
+                  onClick={() => void downloadGeneratedSelection()}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  Download selected PDF
+                </button>
+              </div>
+
+              <span className="ml-auto text-xs font-medium text-neutral-500">
+                Selected: {selectedGenerated.length}
+              </span>
+            </div>
+          </section>
+
+          {/* Challans Table */}
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-xs print:border-0 print:shadow-none">
+            <div
+              role="region"
+              aria-label="Generated fee challans"
+              tabIndex={0}
+              className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 print:overflow-visible"
+            >
+              <table className="w-full border-collapse text-left font-sans text-sm">
+                <thead className="border-b border-neutral-200 bg-neutral-50">
+                  <tr>
+                    <th className="w-10 px-3 py-3 align-middle">
+                      <input
+                        className="h-4 w-4 rounded border-neutral-300 accent-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
+                        aria-label="Select all challans on this page"
+                        type="checkbox"
+                        checked={
+                          directoryRows.length > 0 &&
+                          directoryRows.every((row) => selectedGenerated.includes(String(row._id)))
+                        }
+                        onChange={(e) =>
+                          setSelectedGenerated((current) =>
+                            e.target.checked
+                              ? Array.from(
+                                  new Set([...current, ...directoryRows.map((row) => String(row._id))]),
+                                )
+                              : current.filter(
+                                  (id) => !directoryRows.some((row) => String(row._id) === id),
+                                ),
+                          )
+                        }
+                      />
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Challan number
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Roll number
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Student
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Class / section
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Fee month
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Payable PKR
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Paid PKR
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Remaining PKR
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Status
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {directoryLoading ? (
+                    Array.from({ length: 6 }).map((_, index) => (
+                      <tr key={index} className="bg-white">
+                        <td className="px-3 py-3.5">
+                          <span className="block h-4 w-4 animate-pulse rounded bg-neutral-200" />
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <span className="block h-4 w-28 animate-pulse rounded bg-neutral-200" />
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <span className="block h-4 w-12 animate-pulse rounded bg-neutral-200" />
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <div className="space-y-1.5">
+                            <span className="block h-4 w-32 animate-pulse rounded bg-neutral-200" />
+                            <span className="block h-3 w-40 animate-pulse rounded bg-neutral-100" />
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <div className="space-y-1.5">
+                            <span className="block h-5 w-16 animate-pulse rounded bg-neutral-200" />
+                            <span className="block h-3 w-20 animate-pulse rounded bg-neutral-100" />
+                          </div>
+                        </td>
+                        {Array.from({ length: 5 }).map((__, cellIndex) => (
+                          <td key={cellIndex} className="px-3 py-3.5">
+                            <span className="ml-auto block h-4 w-20 animate-pulse rounded bg-neutral-200" />
+                          </td>
+                        ))}
+                        <td className="px-3 py-3.5">
+                          <span className="ml-auto block h-8 w-44 animate-pulse rounded-lg bg-neutral-200" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : directoryRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="px-6 py-12 text-center">
+                        <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+                          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+                            <ReceiptText className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <p className="text-sm font-medium text-neutral-900">
+                            No generated challans match these filters.
+                          </p>
+                          <p className="text-xs text-neutral-500">
+                            Try adjusting the search term, fee month, or academic filters above.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    directoryRows.map((row) => {
+                      const rawStatus = String(row.directoryStatus || row.status || "");
+                      const studentMeta = `${row.studentIdLabel || row.admissionNumber || "—"} · Father: ${row.fatherName || "—"}`;
+                      return (
+                        <tr
+                          key={row._id}
+                          className="bg-white transition-colors hover:bg-neutral-50 motion-reduce:transition-none"
+                        >
+                          <td className="px-3 py-3 align-middle">
+                            <input
+                              className="h-4 w-4 rounded border-neutral-300 accent-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
+                              aria-label={`Select challan ${row.challanNumber}`}
+                              type="checkbox"
+                              checked={selectedGenerated.includes(String(row._id))}
+                              onChange={(e) =>
+                                setSelectedGenerated((current) =>
+                                  e.target.checked
+                                    ? [...current, String(row._id)]
+                                    : current.filter((id) => id !== String(row._id)),
+                                )
+                              }
+                            />
+                          </td>
+                          <td className="max-w-[180px] px-3 py-3 align-middle">
+                            <span
+                              className="block truncate font-mono text-xs font-medium text-neutral-800"
+                              title={row.challanNumber}
+                            >
+                              {row.challanNumber}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-middle text-sm text-neutral-700">
+                            {row.rollNumber || "—"}
+                          </td>
+                          <td className="max-w-[260px] px-3 py-3 align-middle">
+                            <div
+                              className="truncate text-sm font-semibold text-neutral-900"
+                              title={row.studentName}
+                            >
+                              {row.studentName}
+                            </div>
+                            <div
+                              className="mt-0.5 truncate text-xs text-neutral-500"
+                              title={studentMeta}
+                            >
+                              {studentMeta}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-middle">
+                            <span className="inline-flex rounded bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                              {row.className}
+                              {row.sectionName ? ` · ${row.sectionName}` : ""}
+                            </span>
+                            <div className="mt-1 text-xs text-neutral-500">
+                              {row.academicSession || "—"}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-middle text-sm text-neutral-700">
+                            {formatFeeMonthDisplay(row.month)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right align-middle text-sm font-medium tabular-nums text-neutral-800">
+                            PKR {Number(row.payableAmountPKR || 0).toLocaleString("en-PK", { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right align-middle text-sm font-semibold tabular-nums text-emerald-700">
+                            PKR {Number(row.paidAmountPKR || 0).toLocaleString("en-PK", { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right align-middle text-sm font-semibold tabular-nums text-red-600">
+                            PKR {Number(row.remainingAmountPKR || 0).toLocaleString("en-PK", { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-middle">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${challanStatusBadgeClass(rawStatus)}`}
+                            >
+                              {formatChallanStatusLabel(rawStatus)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right align-middle">
+                            <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                title="View challan"
+                                aria-label={`View challan ${row.challanNumber}`}
+                                disabled={busy}
+                                onClick={() => void viewGeneratedRow(row)}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                              >
+                                <Eye size={14} aria-hidden="true" />
+                                View
+                              </button>
+                              <button
+                                type="button"
+                                title="Print challan"
+                                aria-label={`Print challan ${row.challanNumber}`}
+                                disabled={busy}
+                                onClick={() => void printGeneratedRow(row)}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
+                              >
+                                <Printer size={14} aria-hidden="true" />
+                                Print
+                              </button>
+                              <button
+                                type="button"
+                                title="Download challan PDF"
+                                aria-label={`Download challan ${row.challanNumber}`}
+                                disabled={busy}
+                                onClick={() => void downloadGeneratedChallan(row)}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+                              >
+                                <Download size={14} aria-hidden="true" />
+                                Download
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-neutral-500">
+              Page {directoryPage + 1} of {Math.max(1, Math.ceil(directoryTotal / 50))}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={directoryPage === 0 || directoryLoading}
+                onClick={() => setDirectoryPage((page) => Math.max(0, page - 1))}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-40 motion-reduce:transition-none"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={(directoryPage + 1) * 50 >= directoryTotal || directoryLoading}
+                onClick={() => setDirectoryPage((page) => page + 1)}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-40 motion-reduce:transition-none"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {renderFailures.length > 0 && (
+        <section
+          aria-label="Challans needing another layout"
+          className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <h2 className="font-semibold">Some challans need a larger print cell</h2>
+          <p>
+            The valid records remain available in the PDF. Retry an affected challan using one copy per A4 page; this is a preview-only layout and does not change saved templates.
+          </p>
+          {renderFailures.map((failure: any) => (
+            <div
+              key={failure.challanId}
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-2"
+            >
+              <span>
+                {failure.challanNumber} · {failure.field}
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void retryWithSuggestedLayout(failure)}
+                className="rounded-lg border border-amber-700 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/20 disabled:opacity-50 motion-reduce:transition-none"
+              >
+                Retry on one copy per page
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {activeTab === "generate" && (
+        <section className="space-y-5 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="border-b border-neutral-200 pb-4">
+            <h2 className="text-base font-semibold text-neutral-900">
+              01 · Choose the billing group
+            </h2>
+            <p className="mt-1 text-sm text-neutral-500">
+              Load a class and month to select students, generate challans or
+              print saved invoices.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["academicSessionId", "Academic session", options.sessions],
+              ["classId", "Class", options.classes],
+              [
+                "sectionId",
+                "Section",
+                options.sections.filter((s: any) => s.classId === form.classId),
+              ],
+            ].map(([k, label, list]: any) => (
+              <label key={k} className="block min-w-0">
+                <span className="mb-1 block text-xs font-medium text-neutral-600">{label}</span>
+                <div className="relative">
+                  <select
+                    disabled={busy || (k === "sectionId" && form.classId === "ALL")}
+                    value={(form as any)[k]}
+                    onChange={(e) => change(k, e.target.value)}
+                    className={`${controlClass} appearance-none truncate pr-8`}
+                  >
+                    <option value="">
+                      {k === "sectionId" ? "All sections" : "Choose " + label}
+                    </option>
+                    {k === "classId" && <option value="ALL">Entire school · all classes</option>}
+                    {list.map((r: any) => (
+                      <option key={r._id} value={r._id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                    aria-hidden="true"
+                  />
+                </div>
+              </label>
+            ))}
+            <label className="block min-w-0">
+              <span className="mb-1 block text-xs font-medium text-neutral-600">Fee month</span>
+              <input
+                type="month"
+                disabled={busy}
+                value={form.month}
+                onChange={(e) => change("month", e.target.value)}
+                className={controlClass}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={busy || !form.classId || !form.academicSessionId}
+            onClick={() => void load()}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
+          >
+            Load class students &amp; saved challans
+          </button>
         {progress && (
           <p role="status" className="text-sm">
             {progress}
@@ -517,18 +1142,52 @@ export default function ChallanWorkspace() {
             </div>
           </>
         )}
-      </section>}
+      </section>
+      )}
       {!!documents.length && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-3">
-            <strong>
+        <section className="space-y-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
+            <strong className="text-sm font-semibold text-neutral-900">
               {documents.length} challan record(s) rendered{copyLabels.length ? ` · ${documents.length * copyLabels.length} selected copies` : ""}
             </strong>
-            <button disabled={busy||!pdfReady} onClick={() => void print()} className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-50"><Printer size={16}/>{pdfReady?"Print Challan":"Loading PDF…"}</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || !pdfReady}
+                onClick={() => void print()}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
+              >
+                <Printer size={15} aria-hidden="true" />
+                {pdfReady ? "Print Challan" : "Loading PDF…"}
+              </button>
+              {pdfUrl && (
+                <a
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                  href={pdfUrl}
+                  download="fee-challans.pdf"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  Download PDF
+                </a>
+              )}
+            </div>
           </div>
-          {pdfUrl && <a className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm" href={pdfUrl} download="fee-challans.pdf"><Download size={16}/>Download PDF</a>}
-          <iframe ref={challanPreviewRoot} title="Active-template fee challan PDF preview" src={pdfUrl} onLoad={()=>{setPdfReady(true);if(printAfterLoad){setPrintAfterLoad(false);setTimeout(()=>{challanPreviewRoot.current?.contentWindow?.focus();challanPreviewRoot.current?.contentWindow?.print();},250);}}} className="h-[75vh] w-full rounded border bg-zinc-100" />
-
+          <iframe
+            ref={challanPreviewRoot}
+            title="Active-template fee challan PDF preview"
+            src={pdfUrl}
+            onLoad={() => {
+              setPdfReady(true);
+              if (printAfterLoad) {
+                setPrintAfterLoad(false);
+                setTimeout(() => {
+                  challanPreviewRoot.current?.contentWindow?.focus();
+                  challanPreviewRoot.current?.contentWindow?.print();
+                }, 250);
+              }
+            }}
+            className="h-[75vh] w-full rounded-lg border border-neutral-200 bg-neutral-100"
+          />
         </section>
       )}
     </main>
