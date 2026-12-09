@@ -91,8 +91,19 @@ export default function PortalShell({
     [notificationError, setNotificationError] = useState("");
   const nav = useRef<HTMLElement>(null),
     main = useRef<HTMLElement>(null),
-    header = useRef<HTMLDivElement>(null);
+    header = useRef<HTMLDivElement>(null),
+    searchInputRef = useRef<HTMLInputElement>(null);
   const focusOrigin = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   useEffect(() => {
     if (drawer || assistant || passwordOpen) {
       return () => {
@@ -538,7 +549,7 @@ export default function PortalShell({
       ) : <>
       {pinsLoaded && pinnedItems.length > 0 && (
         <section aria-label="Pinned Pages" className="mb-3 pb-1">
-          <h2 className="mb-2 mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold uppercase tracking-wider text-brand-600 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-red-700 motion-reduce:transition-none"><Pin size={12} aria-hidden="true" className="text-current" />Pinned Pages</h2>
+          <h2 className="mb-2 mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-800 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-neutral-950 motion-reduce:transition-none"><span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full bg-red-600" /><Pin size={12} aria-hidden="true" className="shrink-0 text-red-600" />Pinned Pages</h2>
           {pinnedItems.map((item, index) => {
             const id = pinnedNavigationId(role, item.path);
             const active = pathname === base + item.path.split("?")[0];
@@ -574,8 +585,9 @@ export default function PortalShell({
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggleSection(group.label)}
-                className={"mb-2 flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-[13px] font-bold uppercase tracking-wider text-brand-600 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 motion-reduce:transition-none " + (open ? "bg-red-50" : "")}
+                className={"mb-2 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-neutral-800 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 motion-reduce:transition-none " + (open ? "bg-red-50/60" : "")}
               >
+                <span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full bg-red-600" />
                 <span>{group.label}</span>
               </button>
               <div className={"grid transition-[grid-template-rows] duration-200 ease-in-out motion-reduce:transition-none " + (open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
@@ -684,7 +696,7 @@ export default function PortalShell({
       <div className={"flex min-w-0 flex-1 flex-col transition-[margin-left] duration-200 motion-reduce:transition-none " + (sidebarCollapsed ? "md:ml-[72px]" : "md:ml-64")}>
         <div
           ref={header}
-          className="ui-workspace-topbar relative z-40 shrink-0 border-b border-zinc-200 bg-white"
+          className="ui-workspace-topbar sticky top-0 z-40 shrink-0 border-b border-neutral-200 bg-white/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur print:hidden"
         >
           <header className="ui-topbar-row flex h-16 items-center gap-3 px-4 lg:px-7">
             <button
@@ -692,30 +704,37 @@ export default function PortalShell({
                 (focusOrigin.current = document.activeElement as HTMLElement),
                 setDrawer(true)
               )}
-              className="rounded-md p-2 hover:bg-zinc-100 md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 md:hidden motion-reduce:transition-none"
               aria-label="Open navigation"
             >
               <Menu size={20} />
             </button>
             <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
-              <span className="text-zinc-500">Workspace</span>
-              <ChevronRight size={14} className="text-zinc-400" />
-              <span className="truncate font-medium">{current}</span>
+              <span className="text-neutral-500">Workspace</span>
+              <ChevronRight size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
+              <span className="truncate text-sm font-semibold text-neutral-900">{current}</span>
             </div>
-            <div className="ui-topbar-search relative ml-auto hidden w-60 lg:block">
-              <Search
-                className="ui-topbar-search-icon absolute left-3 text-zinc-400"
-                size={16}
-              />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a page…"
-                aria-label="Search navigation"
-                className="ui-topbar-control h-10 w-full rounded-md border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-xs"
-              />
+            <div className="ui-topbar-search relative ml-auto hidden w-64 lg:block">
+              <div className="flex h-10 w-full items-center rounded-lg border border-neutral-200 bg-neutral-50 px-3 transition-colors hover:border-neutral-300 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/20 motion-reduce:transition-none">
+                <Search
+                  className="mr-2 shrink-0 text-neutral-400"
+                  size={16}
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchInputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Find a page…"
+                  aria-label="Search navigation"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                />
+                <kbd className="pointer-events-none ml-2 hidden select-none items-center rounded border border-neutral-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-neutral-400 lg:inline-flex">
+                  Ctrl K
+                </kbd>
+              </div>
               {query && (
-                <div className="absolute left-0 top-full mt-2 max-h-72 w-full overflow-auto rounded-lg border bg-white p-1 shadow-lg">
+                <div className="absolute left-0 top-full mt-2 max-h-72 w-full overflow-auto rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg">
                   {sidebarLinks
                     .filter((item) =>
                       item.label.toLowerCase().includes(query.toLowerCase()),
@@ -724,7 +743,7 @@ export default function PortalShell({
                       <Link
                         key={item.label}
                         href={base + sidebarPath(item)}
-                        className="block rounded px-3 py-2 text-sm hover:bg-zinc-50"
+                        className="block rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 motion-reduce:transition-none"
                       >
                         {item.label}
                       </Link>
@@ -732,7 +751,7 @@ export default function PortalShell({
                   {!sidebarLinks.some((item) =>
                     item.label.toLowerCase().includes(query.toLowerCase()),
                   ) && (
-                    <p className="p-3 text-xs text-zinc-500">
+                    <p className="p-3 text-xs text-neutral-500">
                       No matching pages.
                     </p>
                   )}
@@ -747,7 +766,7 @@ export default function PortalShell({
                   setAssistant(true)
                 )}
                 title="Open Acadivo AI"
-                className="ui-topbar-assistant hidden h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium hover:bg-zinc-50 sm:inline-flex"
+                className="ui-topbar-assistant hidden h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-red-200 bg-red-50/50 px-3 text-sm font-medium text-neutral-900 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 sm:inline-flex motion-reduce:transition-none"
               >
                 <AssistantLogo brand={assistantBrand} size="compact" decorative />
                 Ask Acadivo
@@ -759,40 +778,41 @@ export default function PortalShell({
                 disabled={role === "PARENT" && !parentChild}
                 aria-label="Notifications"
                 aria-expanded={menu === "notifications"}
-                className="relative rounded-md p-2 hover:bg-zinc-100"
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
               >
-                <Bell size={18} />
+                <Bell size={18} aria-hidden="true" />
                 {notifications?.unreadCount > 0 && (
-                  <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand-600" />
+                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />
                 )}
               </button>
             )}
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-neutral-200" />
             <button
               onClick={() => setMenu(menu === "profile" ? null : "profile")}
               aria-label="Account menu"
               aria-expanded={menu === "profile"}
-              className="flex min-w-0 items-center gap-2 border-l border-zinc-200 pl-3"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-800 ring-2 ring-red-100">
                 {user?.name?.slice(0, 2).toUpperCase()}
               </span>
               <span className="hidden text-left sm:block">
-                <span className="block max-w-36 truncate text-xs font-semibold">
+                <span className="block max-w-36 truncate text-sm font-semibold text-neutral-900">
                   {user?.name}
                 </span>
-                <span className="block text-[10px] text-zinc-500">
+                <span className="block text-xs text-neutral-500">
                   {config.title}
                 </span>
               </span>
-              <ChevronDown size={14} />
+              <ChevronDown size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
             </button>
           </header>
           <Presence show={menu === "profile"} kind="popover">
-            <div className="absolute right-4 top-14 w-64 rounded-lg border border-zinc-200 bg-white p-2 shadow-lg">
-              <div className="border-b px-3 py-3">
-                <p className="text-sm font-semibold">{user?.name}</p>
-                <p className="break-all text-xs text-zinc-500">{user?.email}</p>
-                <p className="mt-1 text-xs text-zinc-500">
+            <div className="absolute right-4 top-14 w-64 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg">
+              <div className="border-b border-neutral-200 px-3 py-3">
+                <p className="text-sm font-semibold text-neutral-900">{user?.name}</p>
+                <p className="break-all text-xs text-neutral-500">{user?.email}</p>
+                <p className="mt-1 text-xs text-neutral-500">
                   {user?.school?.name || "Acadivo platform"}
                 </p>
               </div>
@@ -804,9 +824,9 @@ export default function PortalShell({
                       ? "/profile"
                       : "/settings")
                   }
-                  className="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-zinc-50"
+                  className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
                 >
-                  <Settings size={15} />
+                  <Settings size={15} className="text-neutral-500" aria-hidden="true" />
                   Account & settings
                 </Link>
               )}
@@ -819,15 +839,15 @@ export default function PortalShell({
                     ) || null),
                     setPasswordOpen(true));
                 }}
-                className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-zinc-50"
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
               >
                 Change password
               </button>
               <button
                 onClick={() => void logout()}
-                className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
               >
-                <LogOut size={15} />
+                <LogOut size={15} aria-hidden="true" />
                 Sign out
               </button>
             </div>

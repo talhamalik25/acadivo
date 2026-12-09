@@ -234,12 +234,14 @@ async function requestJson(
   }
 
   if (!response.ok) {
-    const message = friendlyApiError(
-      response.status,
+    const rawMessage =
       data.errors?.[0] ||
-        data.message ||
-        "The request could not be completed. Please review your information and try again.",
-    );
+      data.message ||
+      "The request could not be completed. Please review your information and try again.";
+    const message =
+      endpoint.startsWith("/auth/login") && response.status === 401
+        ? rawMessage
+        : friendlyApiError(response.status, rawMessage);
     const missingOptionalPhoto =
       response.status === 404 && optionalPhotoRequest(endpoint, options.method);
     if (typeof window !== "undefined") {
