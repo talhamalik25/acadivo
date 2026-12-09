@@ -32,7 +32,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const setUser = useCallback((next: SessionUser | null) => setUserState(next), []);
   const clearSession = useCallback(() => {
-    localStorage.removeItem("acadivo_access_token");
     sessionStorage.removeItem("acadivo:branch");
     setUserState(null);
   }, []);
@@ -47,20 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const onExpired = () => clearSession();
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "acadivo_access_token" && !event.newValue) clearSession();
-    };
     window.addEventListener("acadivo:session-expired", onExpired);
-    window.addEventListener("storage", onStorage);
-    const token = localStorage.getItem("acadivo_access_token");
-    if (!token) {
-      setLoading(false);
-      return () => {
-        active = false;
-        window.removeEventListener("acadivo:session-expired", onExpired);
-        window.removeEventListener("storage", onStorage);
-      };
-    }
     let retryTimer: number | undefined;
     const retryDelays = [1500, 3000, 5000, 8000, 10000];
     const loadSession = (attempt = 0) => {
@@ -100,7 +86,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("acadivo:session-expired", onExpired);
-      window.removeEventListener("storage", onStorage);
     };
   }, [clearSession]);
 

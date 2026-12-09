@@ -7,6 +7,7 @@ import masterRouter from "./routes/index";
 import { errorHandler } from "./middlewares/error.middleware";
 import { env } from "./config/env";
 import { requestSafety } from "./middlewares/requestSafety.middleware";
+import { csrfProtection } from "./middlewares/csrf.middleware";
 
 export const createApp = (): Express => {
   const app = express();
@@ -29,7 +30,7 @@ export const createApp = (): Express => {
       origin: allowedOrigins,
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Acadivo-Branch"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Acadivo-Branch", "X-CSRF-Token"],
       exposedHeaders:["Content-Disposition","Content-Length","X-Report-Records"],
     })
   );
@@ -61,6 +62,7 @@ export const createApp = (): Express => {
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());
+  app.use("/api", csrfProtection);
   app.use("/api", requestSafety);
 
   // 5. Mount API Routes

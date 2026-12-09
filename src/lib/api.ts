@@ -1,5 +1,11 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
+function csrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const entry = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("acadivoCsrf="));
+  return entry ? decodeURIComponent(entry.slice("acadivoCsrf=".length)) : null;
+}
+
 function accessTokenNeedsRefresh(token: string | null): boolean {
   if (!token || typeof atob !== "function") return false;
   const parts = token.split(".");
@@ -16,10 +22,17 @@ function accessTokenNeedsRefresh(token: string | null): boolean {
 }
 
 let refreshInFlight: Promise<string> | null = null;
-// Ephemeral in-memory fallback when browsers block cross-origin httpOnly cookies; never persisted to web storage.
-let memoryRefreshToken: string | null = null;
+// Access tokens are intentionally memory-only. Refresh tokens are HttpOnly cookies
+// and must never be persisted or returned to browser JavaScript.
+let memoryAccessToken: string | null = null;
+let sessionRevision = 0;
+function setMemoryAccessToken(token: string | null) {
+  if (memoryAccessToken !== token) sessionRevision++;
+  memoryAccessToken = token;
+}
+export function apiSessionCacheKey() { return String(sessionRevision); }
 function emitSessionExpired() {
-  memoryRefreshToken = null;
+  setMemoryAccessToken(null);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("acadivo:session-expired"));
   }
@@ -27,18 +40,15 @@ function emitSessionExpired() {
 async function refreshAccessToken(failedToken: string | null): Promise<string> {
   if (refreshInFlight) return refreshInFlight;
   const refresh = async () => {
-    const current = typeof window !== "undefined" ? localStorage.getItem("acadivo_access_token") : null;
+    const current = memoryAccessToken;
     if (current && current !== failedToken && !accessTokenNeedsRefresh(current)) return current;
     const postRefresh = (body: string) =>
       fetch(`${API_BASE}/auth/refresh-token`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body,
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(csrfToken() ? { "X-CSRF-Token": csrfToken()! } : {}) }, body,
       });
     let response: Response;
     try {
       response = await postRefresh("{}");
-      if (response.status === 400 && memoryRefreshToken) {
-        response = await postRefresh(JSON.stringify({ refreshToken: memoryRefreshToken }));
-      }
     } catch {
       throw Object.assign(
         new Error("Cannot connect to the school service. Please check your connection and try again."),
@@ -48,17 +58,14 @@ async function refreshAccessToken(failedToken: string | null): Promise<string> {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.data?.accessToken) {
       const authFailure = response.status === 400 || response.status === 401 || response.status === 403 || (response.ok && !data.data?.accessToken);
-      if (authFailure) memoryRefreshToken = null;
+      if (authFailure) setMemoryAccessToken(null);
       throw Object.assign(
         new Error(authFailure ? "Please sign in again." : data.message || "We couldn't refresh your session. Please try again."),
         { status: response.status || 401, authFailure, transient: !authFailure },
       );
     }
     const token = data.data.accessToken as string;
-    if (typeof data.data.refreshToken === "string" && data.data.refreshToken) {
-      memoryRefreshToken = data.data.refreshToken;
-    }
-    if (typeof window !== "undefined") localStorage.setItem("acadivo_access_token", token);
+    setMemoryAccessToken(token);
     return token;
   };
   // Coordinate refresh across both parallel requests and tabs where Web Locks is supported.
@@ -93,7 +100,7 @@ export function apiFetch(
   if (method !== "GET" || options.signal || typeof window === "undefined")
     return requestJson(endpoint, options, retriedAfterRefresh);
   const key = [
-    localStorage.getItem("acadivo_access_token"),
+    memoryAccessToken,
     sessionStorage.getItem("acadivo:branch"),
     dataRevision,
     endpoint,
@@ -138,10 +145,7 @@ async function requestJson(
   options: RequestInit = {},
   retriedAfterRefresh = false,
 ) {
-  let token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("acadivo_access_token")
-      : null;
+  let token = memoryAccessToken;
 
   let refreshedProactively = false;
   if (
@@ -167,6 +171,10 @@ async function requestJson(
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
+  if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
+    const csrf = csrfToken();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+  }
 
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
@@ -263,7 +271,7 @@ async function requestJson(
   }
 
   if (endpoint.startsWith("/auth/change-password")) {
-    memoryRefreshToken = null;
+    setMemoryAccessToken(null);
   }
   const method = (options.method || "GET").toUpperCase();
   if (
@@ -304,12 +312,9 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify(credentials),
     });
-    if (typeof data.data?.refreshToken === "string" && data.data.refreshToken) {
-      memoryRefreshToken = data.data.refreshToken;
-    }
     if (data.data?.accessToken && typeof window !== "undefined") {
       sessionStorage.removeItem("acadivo:branch");
-      localStorage.setItem("acadivo_access_token", data.data.accessToken);
+      setMemoryAccessToken(data.data.accessToken);
     }
     return data;
   },
@@ -326,25 +331,26 @@ export const authApi = {
     try {
       await apiFetch("/auth/logout", { method: "POST" });
     } finally {
-      memoryRefreshToken = null;
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("acadivo_access_token");
-      }
+      setMemoryAccessToken(null);
     }
   },
 };
 
 export async function privateFile(endpoint: string, options: RequestInit = {}) {
-  let tokenUsed = typeof window !== "undefined" ? localStorage.getItem("acadivo_access_token") : null;
+  let tokenUsed = memoryAccessToken;
   const make = () => {
     const headers = new Headers(options.headers);
     if (typeof options.body === "string" && !headers.has("Content-Type"))
       headers.set("Content-Type", "application/json");
-    tokenUsed = typeof window !== "undefined" ? localStorage.getItem("acadivo_access_token") : null;
+    tokenUsed = memoryAccessToken;
     headers.set(
       "Authorization",
       `Bearer ${tokenUsed || ""}`,
     );
+    if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
+      const csrf = csrfToken();
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
     const branch = sessionStorage.getItem("acadivo:branch");
     if (branch) headers.set("X-Acadivo-Branch", branch);
     return fetch(`${API_BASE}${endpoint}`, {

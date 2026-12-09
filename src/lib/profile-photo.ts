@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiFetch, apiSessionCacheKey } from "./api";
 // Short-lived, bounded, session-and-branch-specific in-flight cache. Never persist photos.
 const images = new Map<string, { at: number; value: Promise<string> }>();
 export function profilePhoto(
@@ -26,7 +26,7 @@ export function profilePhoto(
   if (!endpoint)
     return Promise.resolve(/^https?:\/\//.test(url || "") ? url : "");
   const key = [
-    localStorage.getItem("acadivo_access_token"),
+    apiSessionCacheKey(),
     sessionStorage.getItem("acadivo:branch"),
     endpoint,
     person?.updatedAt,

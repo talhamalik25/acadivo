@@ -3,8 +3,15 @@ import { env } from "../config/env";
 import { AuthService } from "../services/auth.service";
 import { durationToMs } from "../utils/jwt.util";
 import { sendSuccess } from "../utils/response.util";
+import { csrfCookieOptions } from "../middlewares/csrf.middleware";
+import { randomBytes } from "node:crypto";
 
 const DEFAULT_REFRESH_COOKIE_MS = 365 * 24 * 60 * 60 * 1000;
+
+const setCsrfCookie = (req: Request, res: Response) => {
+  const token = randomBytes(32).toString("base64url");
+  res.cookie("acadivoCsrf", token, csrfCookieOptions(req));
+};
 
 const requestHostname = (value: string | undefined): string | null => {
   if (!value) return null;
@@ -51,8 +58,9 @@ export class AuthController {
 
       // Set httpOnly refresh cookie
       res.cookie("refreshToken", result.refreshToken, refreshCookieOptions(req));
-
-      return sendSuccess(res, result, "Login successful.");
+      setCsrfCookie(req, res);
+      const { refreshToken: _refreshToken, ...publicResult } = result;
+      return sendSuccess(res, publicResult, "Login successful.");
     } catch (error) {
       next(error);
     }
@@ -68,8 +76,9 @@ export class AuthController {
       const result = await AuthService.refreshToken(token);
 
       res.cookie("refreshToken", result.refreshToken, refreshCookieOptions(req));
-
-      return sendSuccess(res, result, "Token refreshed successfully.");
+      if (!req.cookies?.acadivoCsrf) setCsrfCookie(req, res);
+      const { refreshToken: _refreshToken, ...publicResult } = result;
+      return sendSuccess(res, publicResult, "Token refreshed successfully.");
     } catch (error) {
       next(error);
     }
@@ -81,6 +90,7 @@ export class AuthController {
         await AuthService.logout(req.user.userId);
       }
       res.clearCookie("refreshToken", clearRefreshCookieOptions(req));
+      res.clearCookie("acadivoCsrf", csrfCookieOptions(req));
       return sendSuccess(res, null, "Logged out successfully.");
     } catch (error) {
       next(error);
