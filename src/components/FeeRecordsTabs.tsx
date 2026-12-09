@@ -36,8 +36,8 @@ export default function FeeRecordsTabs() {
 
   const base = pathname.replace(/\/(?:defaulters|payment-requests|challans|receipts)$/, "");
   return (
-    <nav aria-label="Fee records" className="print:hidden border-b border-zinc-200">
-      <div className="flex flex-wrap gap-x-5 gap-y-2" role="tablist">
+    <nav aria-label="Fee records" className="print:hidden border-b border-neutral-200 dark:border-neutral-800">
+      <div className="flex flex-wrap gap-x-6 gap-y-2" role="tablist">
         {tabs.map((tab) => {
           const path = tab.path.replace(/^\/finance(?=\/)/, "");
           const active = pathname === base + path;
@@ -47,7 +47,12 @@ export default function FeeRecordsTabs() {
               href={base + path}
               role="tab"
               aria-selected={active}
-              className={"border-b-2 px-1 pb-3 text-sm font-semibold transition-colors " + (active ? "border-brand-600 text-brand-600" : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900")}
+              className={
+                "relative border-b-2 px-1 pb-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none " +
+                (active
+                  ? "border-brand-600 font-semibold text-brand-600 dark:border-red-500 dark:text-red-400"
+                  : "border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-200")
+              }
             >
               {tab.label}
             </Link>
