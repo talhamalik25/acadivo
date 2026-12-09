@@ -1,34 +1,21 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import DataChart from "./DataChart";
-import { RotateCcw, TriangleAlert } from "lucide-react";
-
-type ChartItem = {
-  title: string;
-  kind?: "bar" | "line" | "donut";
-  unit?: string;
-  data: { label: string; value: number }[];
-  description?: string;
-};
-
-const FINANCE_TITLES = new Set(["Fee collection trend", "Collected & outstanding fees"]);
-const ADMISSION_TITLES = new Set(["New admissions", "Admission inquiries", "Student status"]);
-const ACADEMIC_TITLES = new Set([
-  "Attendance this month",
-  "Published examination averages",
-  "Published result status",
-  "Subject performance",
-]);
+import { ChevronRight, RotateCcw, TriangleAlert } from "lucide-react";
+import { FeeOverviewCard, type AnalyticsChart } from "./school-overview/FeeOverviewCard";
+import { SemanticBarChart, SemanticDonutChart } from "./school-overview/SemanticAnalyticsGrid";
+import { FINANCE_TOKENS } from "./finance-overview/tokens";
 
 export default function WorkspaceAnalytics({
   refreshKey = 0,
-  excludeTitles = [],
+  portalBase = "/school-admin",
 }: {
   refreshKey?: number;
   excludeTitles?: string[];
+  portalBase?: string;
 }) {
-  const [data, setData] = useState<{ generatedAt: string; charts: ChartItem[] } | null>(null);
+  const [data, setData] = useState<{ generatedAt: string; charts: AnalyticsChart[] } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -53,7 +40,7 @@ export default function WorkspaceAnalytics({
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
       >
         <div className="flex items-center gap-2">
           <TriangleAlert className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
@@ -62,7 +49,7 @@ export default function WorkspaceAnalytics({
         <button
           type="button"
           onClick={() => void fetchAnalytics()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-100 ${FINANCE_TOKENS.focusRing}`}
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Retry
@@ -73,15 +60,14 @@ export default function WorkspaceAnalytics({
 
   if (loading && !data) {
     return (
-      <section aria-label="Loading school analytics" className="space-y-4">
-        <div className="h-5 w-44 animate-pulse rounded bg-neutral-200" />
+      <section aria-label="Loading school analytics" className="space-y-6">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="h-64 animate-pulse rounded-2xl border border-neutral-200 bg-white lg:col-span-2 dark:border-neutral-800 dark:bg-neutral-900" />
+          <div className="h-64 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
+        </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-64 animate-pulse rounded-xl border border-neutral-200 bg-white p-5"
-            />
-          ))}
+          <div className="h-56 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
+          <div className="h-56 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
         </div>
       </section>
     );
@@ -89,80 +75,171 @@ export default function WorkspaceAnalytics({
 
   if (!data?.charts?.length) {
     return (
-      <p className="rounded-xl border border-neutral-200 bg-white p-5 text-sm text-neutral-500">
+      <p className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900">
         No analytics reports are available for your permissions.
       </p>
     );
   }
 
-  const excluded = new Set(excludeTitles);
-  const visibleCharts = data.charts.filter((c) => !excluded.has(c.title));
-  const financeCharts = visibleCharts.filter((c) => FINANCE_TITLES.has(c.title));
-  const admissionCharts = visibleCharts.filter((c) => ADMISSION_TITLES.has(c.title));
-  const academicCharts = visibleCharts.filter((c) => ACADEMIC_TITLES.has(c.title));
-  const otherCharts = visibleCharts.filter(
-    (c) => !FINANCE_TITLES.has(c.title) && !ADMISSION_TITLES.has(c.title) && !ACADEMIC_TITLES.has(c.title),
-  );
+  const findChart = (title: string) => data.charts.find((c) => c.title === title);
 
-  const feeBalanceChart = financeCharts.find((c) => c.title === "Collected & outstanding fees");
-  const collectedValue = feeBalanceChart?.data.find((d) => d.label.toLowerCase() === "paid")?.value;
-  const outstandingValue = feeBalanceChart?.data.find((d) => d.label.toLowerCase() === "outstanding")?.value;
+  const feeTrend = findChart("Fee collection trend");
+  const feeBalance = findChart("Collected & outstanding fees");
+  const studentStatus = findChart("Student status");
+  const newAdmissions = findChart("New admissions");
+  const admissionInquiries = findChart("Admission inquiries");
+  const monthlyAttendance = findChart("Attendance this month");
+  const examAverages = findChart("Published examination averages");
+  const resultStatus = findChart("Published result status");
+  const subjectPerf = findChart("Subject performance");
 
-  const renderGroup = (heading: string, subtitle: string, charts: ChartItem[], extra?: React.ReactNode) => {
-    if (!charts.length) return null;
-    return (
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-neutral-900">{heading}</h2>
-            <p className="text-xs text-neutral-500">{subtitle}</p>
-          </div>
-          {extra}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {charts.map((chart) => (
-            <DataChart key={chart.title} {...chart} />
-          ))}
-        </div>
-      </section>
-    );
-  };
+  const hasFinance = Boolean(feeTrend || feeBalance);
+  const hasAdmissions = Boolean(studentStatus || newAdmissions || admissionInquiries);
+  const hasAcademic = Boolean(monthlyAttendance || examAverages || resultStatus || subjectPerf);
 
   return (
     <div className="ui-analytics space-y-6">
-      {renderGroup(
-        "Financial overview",
-        "Student fee collections and non-voided challan balances (not subscription revenue).",
-        financeCharts,
-        feeBalanceChart && (collectedValue !== undefined || outstandingValue !== undefined) ? (
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium tabular-nums text-emerald-800">
-              Collected: PKR {Number(collectedValue || 0).toLocaleString("en-PK", { maximumFractionDigits: 0 })}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium tabular-nums text-amber-800">
-              Outstanding: PKR {Number(outstandingValue || 0).toLocaleString("en-PK", { maximumFractionDigits: 0 })}
-            </span>
+      {hasFinance && (
+        <section id="section-finance" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
+                Financial overview
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Student fee collections and non-voided challan balances
+              </p>
+            </div>
+            <Link
+              href={`${portalBase}/finance`}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 dark:text-neutral-400"
+            >
+              <span>Open finance</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-        ) : undefined,
+          <FeeOverviewCard
+            trendChart={feeTrend}
+            balanceChart={feeBalance}
+            financeHref={`${portalBase}/finance`}
+          />
+        </section>
       )}
 
-      {renderGroup(
-        "Admissions & enrollment",
-        "Recorded student admissions, inquiries, and enrollment status.",
-        admissionCharts,
+      {hasAdmissions && (
+        <section id="section-admissions" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
+                Admissions &amp; enrollment
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Student lifecycle status and monthly admissions
+              </p>
+            </div>
+            <Link
+              href={`${portalBase}/admissions`}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 dark:text-neutral-400"
+            >
+              <span>Admissions</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {studentStatus && (
+              <SemanticDonutChart
+                chart={studentStatus}
+                emptyTitle="No student status data"
+                emptyDescription="Student lifecycle status counts appear once students are enrolled."
+                ctaLabel="Add student"
+                ctaHref={`${portalBase}/students`}
+              />
+            )}
+            {newAdmissions && (
+              <SemanticBarChart
+                chart={newAdmissions}
+                emptyTitle="No admissions recorded yet"
+                emptyDescription="Monthly new admissions over the last 6 months appear here."
+                ctaLabel="Open admissions"
+                ctaHref={`${portalBase}/admissions`}
+                barColor="bg-blue-500"
+              />
+            )}
+            {admissionInquiries && (
+              <SemanticBarChart
+                chart={admissionInquiries}
+                emptyTitle="No admission inquiries yet"
+                emptyDescription="Recorded front-desk inquiries appear here by month."
+                ctaLabel="View inquiries"
+                ctaHref={`${portalBase}/admissions`}
+                barColor="bg-indigo-500"
+              />
+            )}
+          </div>
+        </section>
       )}
 
-      {renderGroup(
-        "Academic performance & monthly attendance",
-        "Published examination results, subject averages, and monthly attendance.",
-        academicCharts,
+      {hasAcademic && (
+        <section id="section-academic" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
+                Academic performance &amp; monthly attendance
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Published exam results, subject averages, and monthly attendance registers
+              </p>
+            </div>
+            <Link
+              href={`${portalBase}/examinations/exams`}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 dark:text-neutral-400"
+            >
+              <span>Examinations</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {monthlyAttendance && (
+              <SemanticDonutChart
+                chart={monthlyAttendance}
+                emptyTitle="No attendance records this month"
+                emptyDescription="Recorded student attendance entries appear here; unmarked registers are excluded."
+                ctaLabel="Mark attendance"
+                ctaHref={`${portalBase}/attendance/students`}
+              />
+            )}
+            {examAverages && (
+              <SemanticBarChart
+                chart={examAverages}
+                emptyTitle="No published examination averages"
+                emptyDescription="Average percentages across published exam results appear here."
+                ctaLabel="Schedule an exam"
+                ctaHref={`${portalBase}/examinations/exams`}
+                barColor="bg-indigo-500"
+              />
+            )}
+            {resultStatus && (
+              <SemanticDonutChart
+                chart={resultStatus}
+                emptyTitle="No published result status"
+                emptyDescription="Passed, promoted, and failed counts appear once results are published."
+                ctaLabel="View results"
+                ctaHref={`${portalBase}/examinations/results`}
+              />
+            )}
+            {subjectPerf && (
+              <SemanticBarChart
+                chart={subjectPerf}
+                emptyTitle="No subject performance data"
+                emptyDescription="Average subject scores across published exams appear here."
+                ctaLabel="View marks"
+                ctaHref={`${portalBase}/examinations/marks`}
+                barColor="bg-blue-500"
+              />
+            )}
+          </div>
+        </section>
       )}
-
-      {renderGroup("Additional insights", "School records · Asia/Karachi", otherCharts)}
-
-      <p className="text-xs text-neutral-400">
-        School records · Asia/Karachi · Updated {new Date(data.generatedAt).toLocaleTimeString()}
-      </p>
     </div>
   );
 }

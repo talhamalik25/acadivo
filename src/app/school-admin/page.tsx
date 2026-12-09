@@ -6,12 +6,8 @@ import WorkspaceAnalytics from "@/components/WorkspaceAnalytics";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight,
   BookOpen,
-  CalendarDays,
-  ChevronRight,
   GraduationCap,
-  RefreshCw,
   RotateCcw,
   TriangleAlert,
   UserCheck,
@@ -19,14 +15,17 @@ import {
 } from "lucide-react";
 import { schoolAdminApi } from "@/lib/schoolAdminApi";
 import { useAuth } from "@/lib/auth-context";
+import { DashboardHeader } from "@/components/school-overview/DashboardHeader";
+import { KpiCard } from "@/components/school-overview/KpiCard";
+import { AttendanceCard } from "@/components/school-overview/AttendanceCard";
+import { SetupChecklist } from "@/components/school-overview/SetupChecklist";
+import { ClassDistributionChart } from "@/components/school-overview/ClassDistributionChart";
+import { FINANCE_TOKENS } from "@/components/finance-overview/tokens";
 
 type DashboardData = {
   school: { name: string; status: string; plan: string };
   metrics: Record<string, any>;
 };
-
-const card =
-  "flex flex-col rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]";
 
 export default function SchoolAdminDashboard() {
   const { user } = useAuth();
@@ -43,15 +42,26 @@ function SingleSchoolDashboard() {
     ? `/${user.school.slug}/admin`
     : "/school-admin";
   const [data, setData] = useState<DashboardData | null>(null);
+  const [sessions, setSessions] = useState<Array<{ _id: string; name: string; isCurrent?: boolean }>>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await schoolAdminApi.getDashboardMetrics();
-      setData(response.data);
+      const [dashRes, sessRes] = await Promise.all([
+        schoolAdminApi.getDashboardMetrics(),
+        schoolAdminApi.getAcademicSessions().catch(() => ({ data: [] })),
+      ]);
+      setData(dashRes.data);
+      const sessList = Array.isArray(sessRes?.data) ? sessRes.data : [];
+      setSessions(sessList);
+      const active = sessList.find((s: any) => s.isCurrent) || sessList[0];
+      if (active?._id) setSelectedSessionId(String(active._id));
+      setLastUpdated(new Date());
       setError("");
     } catch (e: any) {
       setError(e.message || "Could not load school dashboard.");
@@ -80,131 +90,146 @@ function SingleSchoolDashboard() {
   const m = data?.metrics;
   const distribution: Array<{ className?: string; count: number }> =
     m?.studentDistribution || [];
-  const maxClassCount = Math.max(
-    1,
-    ...distribution.map((row) => Number(row.count || 0)),
-  );
-  const totalDistributedStudents = distribution.reduce(
-    (sum, row) => sum + Number(row.count || 0),
-    0,
-  );
 
   const studentAttendanceTotal =
     Number(m?.studentsPresentToday || 0) +
     Number(m?.studentsAbsentToday || 0) +
     Number(m?.studentsLateToday || 0);
-  const hasStudentAttendance = studentAttendanceTotal > 0;
-  const studentPct = Math.min(100, Math.max(0, Number(m?.todayAttendancePercent || 0)));
 
   const teacherRecorded = Number(m?.teachersWithAttendanceToday || 0);
   const teacherPresent = Number(m?.teachersPresentToday || 0);
   const teacherAbsent = Number(m?.teachersAbsentToday || 0);
-  const hasTeacherAttendance = teacherRecorded > 0;
-  const teacherPresentPct = hasTeacherAttendance
-    ? Math.round((teacherPresent / teacherRecorded) * 100)
-    : 0;
+  const teacherPct = teacherRecorded > 0 ? Math.round((teacherPresent / teacherRecorded) * 100) : 0;
 
-  const primaryCards = [
+  const perms = user?.permissions || [];
+  const features = user?.features || [];
+  const quickActions = [
+    ...(perms.includes("students.view")
+      ? [{ label: "Add student", href: `${portalBase}/students`, icon: "student" as const }]
+      : []),
+    ...(perms.includes("attendance.view")
+      ? [{ label: "Mark attendance", href: `${portalBase}/attendance/students`, icon: "attendance" as const }]
+      : []),
+    ...(perms.includes("fees.collect") && features.includes("FINANCE")
+      ? [{ label: "Collect payment", href: `${portalBase}/finance/collection`, icon: "payment" as const, primary: true }]
+      : []),
+    ...(perms.includes("exams.view") && features.includes("EXAMINATIONS")
+      ? [{ label: "Create exam", href: `${portalBase}/examinations/exams`, icon: "exam" as const }]
+      : []),
+  ];
+
+  const kpiCards = [
     {
       label: "Total students",
-      value: m?.totalStudents ?? 0,
+      value: Number(m?.totalStudents ?? 0),
       icon: Users,
-      path: "students",
-      iconClass: "bg-red-50 text-red-600",
-      support:
+      href: `${portalBase}/students`,
+      iconClass: "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400",
+      context:
         Number(m?.graduatedStudents || 0) > 0
           ? `${m?.graduatedStudents} graduated`
           : "Active enrollment",
+      zeroCta: "Add students",
     },
     {
       label: "Total teachers",
-      value: m?.totalTeachers ?? 0,
+      value: Number(m?.totalTeachers ?? 0),
       icon: GraduationCap,
-      path: "teachers",
-      iconClass: "bg-neutral-100 text-neutral-700",
-      support: "Active faculty",
+      href: `${portalBase}/teachers`,
+      iconClass: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400",
+      context: "Active faculty",
+      zeroCta: "Add teachers",
     },
-    {
-      label: "Total staff",
-      value: m?.totalStaff ?? 0,
-      icon: UserCheck,
-      path: "staff",
-      iconClass: "bg-neutral-100 text-neutral-700",
-      support: "Finance, exam & desk",
-    },
+    ...(features.includes("STAFF_ROLES")
+      ? [
+          {
+            label: "Total staff",
+            value: Number(m?.totalStaff ?? 0),
+            icon: UserCheck,
+            href: `${portalBase}/staff`,
+            iconClass: "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
+            context: "Finance, exam & desk",
+            zeroCta: "Add staff",
+          },
+        ]
+      : []),
     {
       label: "Total classes",
-      value: m?.totalClasses ?? 0,
+      value: Number(m?.totalClasses ?? 0),
       icon: BookOpen,
-      path: "academics/classes",
-      iconClass: "bg-neutral-100 text-neutral-700",
-      support:
+      href: `${portalBase}/academics/classes`,
+      iconClass: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400",
+      context:
         Number(m?.totalSections || 0) > 0
           ? `${m?.totalSections} sections`
           : "Academic classes",
+      zeroCta: "Create classes",
     },
   ];
 
-  const visibleCards = primaryCards.filter(
-    (item) =>
-      item.path !== "staff" || user?.features?.includes("STAFF_ROLES"),
-  );
+  const setupSteps = [
+    {
+      label: "Active session",
+      value: m?.currentSessionName || "Not set",
+      done: Boolean(m?.currentSessionName),
+      setupHref: `${portalBase}/academics/sessions`,
+    },
+    {
+      label: "Classes",
+      value: Number(m?.totalClasses || 0).toLocaleString(),
+      done: Number(m?.totalClasses || 0) > 0,
+      setupHref: `${portalBase}/academics/classes`,
+    },
+    {
+      label: "Sections",
+      value: Number(m?.totalSections || 0).toLocaleString(),
+      done: Number(m?.totalSections || 0) > 0,
+      setupHref: `${portalBase}/academics/sections`,
+    },
+    {
+      label: "Subjects",
+      value: Number(m?.totalSubjects || 0).toLocaleString(),
+      done: Number(m?.totalSubjects || 0) > 0,
+      setupHref: `${portalBase}/academics/subjects`,
+    },
+    {
+      label: "Timetable entries",
+      value: Number(m?.timetableSlots || 0).toLocaleString(),
+      done: Number(m?.timetableSlots || 0) > 0,
+      setupHref: `${portalBase}/academics/timetable`,
+    },
+  ];
 
   return (
-    <div className="ui-dashboard ui-dashboard--school-admin w-full space-y-6 pb-12 font-sans text-neutral-900">
-      {/* Clean SaaS Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200/80 pb-5">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-600" aria-hidden="true" />
-            <span>{data?.school?.name || user?.school?.name || "Your school"}</span>
-          </div>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[26px]">
-            School overview
-          </h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            Today’s attendance, student enrollment, financial summary, and academic setup.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href={`${portalBase}/academics/sessions`}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 shadow-2xs transition-colors hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
-          >
-            <CalendarDays size={14} className="text-neutral-400" aria-hidden="true" />
-            <span>{m?.currentSessionName || "No active session"}</span>
-          </Link>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={loading}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 shadow-2xs transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
-          >
-            <RefreshCw
-              size={14}
-              className={loading ? "animate-spin motion-reduce:animate-none" : ""}
-              aria-hidden="true"
-            />
-            {loading ? "Refreshing…" : "Refresh"}
-          </button>
-        </div>
-      </header>
+    <div className="ui-dashboard ui-dashboard--school-admin mx-auto w-full max-w-[1440px] space-y-6 pb-12 font-sans text-neutral-900 dark:text-neutral-100">
+      <DashboardHeader
+        schoolName={data?.school?.name || user?.school?.name || "Your school"}
+        userName={user?.name}
+        currentSessionName={m?.currentSessionName || ""}
+        sessions={sessions}
+        selectedSessionId={selectedSessionId}
+        onSelectSession={setSelectedSessionId}
+        lastUpdated={lastUpdated}
+        loading={loading}
+        onRefresh={handleRefresh}
+        quickActions={quickActions}
+      />
 
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
         >
           <div className="flex items-center gap-2">
-            <TriangleAlert size={16} className="shrink-0 text-red-600" aria-hidden="true" />
+            <TriangleAlert className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-100 ${FINANCE_TOKENS.focusRing}`}
           >
-            <RotateCcw size={13} aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </button>
         </div>
@@ -213,17 +238,17 @@ function SingleSchoolDashboard() {
       {loading && !data ? (
         <div className="space-y-6" role="status" aria-label="Loading school overview">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {visibleCards.map((item) => (
+            {kpiCards.map((c) => (
               <div
-                key={item.label}
-                className="h-32 animate-pulse rounded-2xl border border-neutral-200 bg-white p-5"
+                key={c.label}
+                className="h-32 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
               />
             ))}
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="h-48 animate-pulse rounded-2xl border border-neutral-200 bg-white p-5" />
-            <div className="h-48 animate-pulse rounded-2xl border border-neutral-200 bg-white p-5" />
-            <div className="h-48 animate-pulse rounded-2xl border border-neutral-200 bg-white p-5" />
+            <div className="h-52 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
+            <div className="h-52 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
+            <div className="h-52 animate-pulse rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900" />
           </div>
         </div>
       ) : (
@@ -233,37 +258,9 @@ function SingleSchoolDashboard() {
             aria-label="Key performance indicators"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
-            {visibleCards.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.label}
-                  href={`${portalBase}/${item.path}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:border-neutral-300 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-medium text-neutral-500">{item.label}</span>
-                    <span
-                      aria-hidden="true"
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.iconClass}`}
-                    >
-                      <Icon size={16} strokeWidth={1.8} />
-                    </span>
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                    {Number(item.value).toLocaleString()}
-                  </p>
-                  <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2.5 text-xs text-neutral-500">
-                    <span>{item.support}</span>
-                    <ArrowUpRight
-                      size={14}
-                      className="text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-neutral-700 motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </Link>
-              );
-            })}
+            {kpiCards.map((item) => (
+              <KpiCard key={item.label} {...item} />
+            ))}
           </section>
 
           {m &&
@@ -271,11 +268,11 @@ function SingleSchoolDashboard() {
           !m.totalTeachers &&
           !m.totalClasses &&
           !m.totalSubjects ? (
-            <section className="rounded-2xl border border-neutral-200 bg-white p-8 shadow-xs">
-              <h2 className="text-lg font-semibold text-neutral-900">
+            <section className={`${FINANCE_TOKENS.card} p-8`}>
+              <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">
                 Your school isn’t configured yet
               </h2>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
                 Start with a session and class, then add teachers and students.
                 Dashboard totals will update as records are created.
               </p>
@@ -289,7 +286,7 @@ function SingleSchoolDashboard() {
                   <Link
                     key={path}
                     href={`${portalBase}/${path}`}
-                    className="inline-flex h-9 items-center rounded-lg bg-red-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 motion-reduce:transition-none"
+                    className={`inline-flex h-9 items-center rounded-lg bg-red-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 ${FINANCE_TOKENS.focusRing}`}
                   >
                     {label}
                   </Link>
@@ -298,267 +295,53 @@ function SingleSchoolDashboard() {
             </section>
           ) : (
             <>
-              {/* Attendance + Academic Setup Bento Row */}
-              <section aria-label="Attendance and academic setup" className="grid gap-4 lg:grid-cols-3">
-                {/* Student Attendance */}
-                <article className={card}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold tracking-tight text-neutral-900">
-                        Student attendance today
-                      </h2>
-                      <p className="mt-0.5 text-xs text-neutral-500">
-                        From submitted class registers
-                      </p>
-                    </div>
-                    <Link
-                      href={`${portalBase}/attendance/students`}
-                      className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
-                    >
-                      Report
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
+              {/* Today Block: Student Attendance, Teacher Attendance, Setup Checklist */}
+              <section
+                id="section-today"
+                aria-label="Today attendance and academic setup"
+                className="grid gap-4 lg:grid-cols-3"
+              >
+                <AttendanceCard
+                  title="Student attendance today"
+                  subtitle="From submitted class registers"
+                  reportHref={`${portalBase}/attendance/students`}
+                  emptyTitle="No student registers submitted today"
+                  emptyCtaLabel="Mark today's attendance"
+                  present={Number(m?.studentsPresentToday || 0)}
+                  absent={Number(m?.studentsAbsentToday || 0)}
+                  late={Number(m?.studentsLateToday || 0)}
+                  totalRecorded={studentAttendanceTotal}
+                  percent={Number(m?.todayAttendancePercent || 0)}
+                />
 
-                  {hasStudentAttendance ? (
-                    <div className="mt-5 flex flex-1 items-center gap-5">
-                      <div className="relative h-24 w-24 shrink-0">
-                        <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={`Student attendance ${studentPct}%`}>
-                          <circle cx="50" cy="50" r="40" fill="none" stroke="#f5f5f5" strokeWidth="10" />
-                          <circle
-                            cx="50"
-                            cy="50"
-                            r="40"
-                            pathLength="100"
-                            fill="none"
-                            stroke="#E0000B"
-                            strokeWidth="10"
-                            strokeLinecap="round"
-                            strokeDasharray={`${studentPct} ${100 - studentPct}`}
-                            transform="rotate(-90 50 50)"
-                          />
-                          <text x="50" y="53" textAnchor="middle" fill="#171717" fontSize="18" fontWeight="700">
-                            {studentPct}%
-                          </text>
-                        </svg>
-                      </div>
-                      <div className="flex-1 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-2 text-neutral-600">
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            Present
-                          </span>
-                          <strong className="font-semibold tabular-nums text-neutral-900">
-                            {m?.studentsPresentToday || 0}
-                          </strong>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-2 text-neutral-600">
-                            <span className="h-2 w-2 rounded-full bg-red-500" />
-                            Absent
-                          </span>
-                          <strong className="font-semibold tabular-nums text-neutral-900">
-                            {m?.studentsAbsentToday || 0}
-                          </strong>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-2 text-neutral-600">
-                            <span className="h-2 w-2 rounded-full bg-amber-500" />
-                            Late
-                          </span>
-                          <strong className="font-semibold tabular-nums text-neutral-900">
-                            {m?.studentsLateToday || 0}
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-5 flex flex-1 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50/70 px-4 py-6 text-center text-xs font-medium text-neutral-500">
-                      No student attendance registers submitted today.
-                    </div>
-                  )}
-                </article>
+                <AttendanceCard
+                  title="Teacher attendance today"
+                  subtitle="Actual teacher attendance records"
+                  reportHref={`${portalBase}/attendance/teachers`}
+                  emptyTitle="No teacher attendance recorded today"
+                  emptyCtaLabel="Mark teacher attendance"
+                  present={teacherPresent}
+                  absent={teacherAbsent}
+                  totalRecorded={teacherRecorded}
+                  percent={teacherPct}
+                />
 
-                {/* Teacher Attendance */}
-                <article className={card}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold tracking-tight text-neutral-900">
-                        Teacher attendance today
-                      </h2>
-                      <p className="mt-0.5 text-xs text-neutral-500">
-                        Actual teacher attendance records
-                      </p>
-                    </div>
-                    <Link
-                      href={`${portalBase}/attendance/teachers`}
-                      className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
-                    >
-                      Report
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-
-                  {hasTeacherAttendance ? (
-                    <div className="mt-5 flex flex-1 flex-col justify-between gap-4">
-                      <div>
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-3xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                            {teacherPresentPct}%
-                          </span>
-                          <span className="text-xs text-neutral-500 tabular-nums">
-                            {teacherRecorded} total recorded
-                          </span>
-                        </div>
-                        <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-neutral-100">
-                          <div
-                            className="bg-emerald-500 transition-all motion-reduce:transition-none"
-                            style={{ width: `${teacherPresentPct}%` }}
-                          />
-                          <div
-                            className="bg-red-500 transition-all motion-reduce:transition-none"
-                            style={{ width: `${Math.max(0, 100 - teacherPresentPct)}%` }}
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className="rounded-xl border border-neutral-100 bg-neutral-50/80 px-3 py-2">
-                          <p className="text-[11px] font-medium text-neutral-500">Present</p>
-                          <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-700">
-                            {teacherPresent}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-neutral-100 bg-neutral-50/80 px-3 py-2">
-                          <p className="text-[11px] font-medium text-neutral-500">Absent</p>
-                          <p className="mt-0.5 text-lg font-semibold tabular-nums text-red-600">
-                            {teacherAbsent}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-neutral-100 bg-neutral-50/80 px-3 py-2">
-                          <p className="text-[11px] font-medium text-neutral-500">Recorded</p>
-                          <p className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">
-                            {teacherRecorded}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-5 flex flex-1 items-center justify-center rounded-xl border border-neutral-100 bg-neutral-50/70 px-4 py-6 text-center text-xs font-medium text-neutral-500">
-                      No teacher attendance records available for today.
-                    </div>
-                  )}
-                </article>
-
-                {/* Academic Setup */}
-                <article className={card}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold tracking-tight text-neutral-900">
-                        Academic setup
-                      </h2>
-                      <p className="mt-0.5 text-xs text-neutral-500">
-                        Current school configuration
-                      </p>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600"
-                    >
-                      <BookOpen size={15} />
-                    </span>
-                  </div>
-                  <dl className="mt-4 flex-1 divide-y divide-neutral-100">
-                    {[
-                      ["Active session", m?.currentSessionName || "Not set"],
-                      ["Classes", Number(m?.totalClasses || 0).toLocaleString()],
-                      ["Sections", Number(m?.totalSections || 0).toLocaleString()],
-                      ["Subjects", Number(m?.totalSubjects || 0).toLocaleString()],
-                      ["Timetable entries", Number(m?.timetableSlots || 0).toLocaleString()],
-                    ].map(([label, value]) => (
-                      <div
-                        key={String(label)}
-                        className="flex items-center justify-between py-2 text-xs"
-                      >
-                        <dt className="text-neutral-500">{label}</dt>
-                        <dd className="font-semibold tabular-nums text-neutral-900">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </article>
+                <SetupChecklist steps={setupSteps} />
               </section>
 
-              {/* Students by Class */}
-              <section aria-label="Student distribution" className={card}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-semibold tracking-tight text-neutral-900">
-                      Students by class
-                    </h2>
-                    <p className="mt-0.5 text-xs text-neutral-500">
-                      Active enrollment distribution across classes
-                    </p>
-                  </div>
-                  <Link
-                    href={`${portalBase}/students`}
-                    className="inline-flex items-center gap-0.5 text-xs font-medium text-neutral-600 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
-                  >
-                    Directory
-                    <ChevronRight size={14} aria-hidden="true" />
-                  </Link>
-                </div>
-                {distribution.length ? (
-                  <div className="mt-4 grid max-h-72 gap-x-8 gap-y-3 overflow-y-auto pr-1 md:grid-cols-2">
-                    {distribution.map((row) => {
-                      const count = Number(row.count || 0);
-                      const share =
-                        totalDistributedStudents > 0
-                          ? Math.round((count / totalDistributedStudents) * 100)
-                          : 0;
-                      return (
-                        <div key={row.className || "unassigned"} className="space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className="truncate font-medium text-neutral-700"
-                              title={row.className || "Unassigned class"}
-                            >
-                              {row.className || "Unassigned class"}
-                            </span>
-                            <span className="shrink-0 tabular-nums text-neutral-500">
-                              <strong className="font-semibold text-neutral-900">
-                                {count.toLocaleString()}
-                              </strong>{" "}
-                              ({share}%)
-                            </span>
-                          </div>
-                          <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
-                            <div
-                              className="h-full rounded-full bg-red-600 transition-all motion-reduce:transition-none"
-                              style={{
-                                width: `${Math.max(2, (count / maxClassCount) * 100)}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-xl border border-neutral-100 bg-neutral-50/70 px-4 py-6 text-center text-xs font-medium text-neutral-500">
-                    No student enrollment records available yet.
-                  </div>
-                )}
+              {/* Students by Class (Natural Order) */}
+              <section id="section-enrollment">
+                <ClassDistributionChart
+                  distribution={distribution}
+                  directoryHref={`${portalBase}/students`}
+                />
               </section>
             </>
           )}
         </>
       )}
 
-      <WorkspaceAnalytics
-        refreshKey={refreshCount}
-        excludeTitles={["Students by class"]}
-      />
+      <WorkspaceAnalytics refreshKey={refreshCount} portalBase={portalBase} />
 
       <p className="text-xs text-neutral-400">
         Dashboard figures are calculated from records stored for this school.
