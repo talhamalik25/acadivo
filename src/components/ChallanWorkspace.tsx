@@ -11,6 +11,12 @@ import { PhotoRecordPicker } from "./PhotoRecordPicker";
 import { BulkImportModal } from "./BulkImportModal";
 import { ChevronDown, Download, Eye, FileSpreadsheet, Printer, ReceiptText, Search } from "lucide-react";
 import { filterOptionsByParent } from "@/lib/record-filter-options";
+import {
+  ChallanCopiesChoice,
+  buildChallanCopiesTemplate,
+  challanGeometry,
+  packChallanCopies,
+} from "@/lib/challan-template";
 
 const formatFeeMonthDisplay = (value: string) => {
   const match = /^(\d{4})-(\d{2})$/.exec(String(value || "").trim());
@@ -62,6 +68,49 @@ export default function ChallanWorkspace() {
   const [copyLabels, setCopyLabels] = useState<string[]>([]);
   const [lastPrintBatch, setLastPrintBatch] = useState<any[]>([]);
   const { user } = useAuth();
+  const copiesStorageKey = `acadivo_challan_copies:${user?.school?._id || user?.branchId || user?.id || "default"}`;
+  const [copiesPerPage, setCopiesPerPage] = useState<ChallanCopiesChoice>(2);
+  const [activeTemplate, setActiveTemplate] = useState<unknown>(null);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(copiesStorageKey);
+      if (saved === "2" || saved === "3") setCopiesPerPage(Number(saved) as ChallanCopiesChoice);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [copiesStorageKey]);
+  const updateCopiesPerPage = useCallback(
+    (next: ChallanCopiesChoice) => {
+      setCopiesPerPage(next);
+      try {
+        window.localStorage.setItem(copiesStorageKey, String(next));
+      } catch {
+        // Ignore storage access errors
+      }
+    },
+    [copiesStorageKey],
+  );
+  useEffect(() => {
+    let live = true;
+    apiFetch("/school-documents/fee-settings")
+      .then((r) => {
+        if (live && r?.data?.challanTemplate) setActiveTemplate(r.data.challanTemplate);
+      })
+      .catch(() => {
+        // Fall back to defaultChallanTemplate inside buildChallanCopiesTemplate
+      });
+    return () => {
+      live = false;
+    };
+  }, [user?.branchId]);
+  const getPrintTemplate = useCallback(
+    (copies: ChallanCopiesChoice = copiesPerPage) => {
+      const tpl = buildChallanCopiesTemplate(activeTemplate, copies);
+      challanGeometry(tpl);
+      return tpl;
+    },
+    [activeTemplate, copiesPerPage],
+  );
   const [search,setSearch]=useState("");
   const [options, setOptions] = useState<any>({
       classes: [],
@@ -230,12 +279,18 @@ export default function ChallanWorkspace() {
     ids
       .map((id) => bills.find((b) => String(b.studentId) === id))
       .filter(Boolean);
-  async function createPrintPreview(chosen: any[], template?: any) {
+  async function createPrintPreview(chosen: any[], template?: any, copiesOverride?: ChallanCopiesChoice) {
     // Archive bulk selection can contain IDs only. The server performs the
     // authoritative duplicate check against stored student/session/month data.
     if (chosen.every((item) => item.studentId)) challanPrintGroups(chosen);
+    const activeCopies = copiesOverride ?? copiesPerPage;
+    const effectiveTemplate = template ?? getPrintTemplate(activeCopies);
+    if (!template) packChallanCopies(chosen, effectiveTemplate, { onePerPage: activeCopies === 2 });
     setLastPrintBatch(chosen);
-    const response = await financeApi.downloadBulkChallansPdf({ challanIds: chosen.map((item) => item._id), template });
+    const response = await financeApi.downloadBulkChallansPdf({
+      challanIds: chosen.map((item) => item._id),
+      template: effectiveTemplate,
+    });
     const nextUrl = URL.createObjectURL(new Blob([Uint8Array.from(atob(response.data.file), (char) => char.charCodeAt(0))], { type: "application/pdf" }));
     setPdfReady(false);
     setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return nextUrl; });
@@ -244,9 +299,27 @@ export default function ChallanWorkspace() {
     setDocuments(chosen.filter((item:any)=>rendered.has(String(item._id))));
     if(!rendered.size)setPrintAfterLoad(false);
     setRenderFailures(failures);
-    setCopyLabels(response.data.copyLabels || []);
-    if (failures.length) setNotice(`${chosen.length - failures.length} challan(s) rendered. ${failures.length} could not fit this layout; their records and retry layouts are shown below and in the PDF.`);
-    else setNotice("");
+    setCopyLabels(response.data.copyLabels || effectiveTemplate.copyLabels || []);
+    if (failures.length) {
+      setNotice(
+        (copiesOverride ?? copiesPerPage) === 3 && !template
+          ? "Some challans do not fit in 3 copies. Switch to 2 copies for these."
+          : `${chosen.length - failures.length} challan(s) rendered. ${failures.length} could not fit this layout; their records and retry layouts are shown below and in the PDF.`,
+      );
+    } else setNotice("");
+  }
+  async function retryAllWithTwoCopies() {
+    if (!lastPrintBatch.length || busy) return;
+    updateCopiesPerPage(2);
+    setBusy(true);
+    setError("");
+    try {
+      await createPrintPreview(lastPrintBatch, undefined, 2);
+    } catch (cause: any) {
+      setError(cause?.message || "Could not retry with 2 copies.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function retryWithSuggestedLayout(failure: any) {
     const challan = lastPrintBatch.find(item => String(item._id) === String(failure.challanId));
@@ -286,13 +359,13 @@ export default function ChallanWorkspace() {
   }
   async function downloadGeneratedChallan(row:any){
     setError("");setBusy(true);
-    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:[String(row._id)]});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download=`challan-${row.challanNumber||row._id}.pdf`;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:[String(row._id)],template:getPrintTemplate()});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download=`challan-${row.challanNumber||row._id}.pdf`;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     catch(error:any){setError(error?.message||"Unable to download this challan.");}finally{setBusy(false);}
   }
   async function downloadGeneratedSelection(){
     if(!selectedGenerated.length||busy)return;
     setBusy(true);setError("");
-    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:selectedGenerated});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download="selected-fee-challans.pdf";anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const failures=response.data.failures||[];setLastPrintBatch(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));setRenderFailures(failures);if(failures.length)setNotice(`${failures.length} challan(s) could not fit the selected print layout; retry options are listed below.`);}
+    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:selectedGenerated,template:getPrintTemplate()});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download="selected-fee-challans.pdf";anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const failures=response.data.failures||[];setLastPrintBatch(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));setRenderFailures(failures);if(failures.length)setNotice(copiesPerPage===3?"Some challans do not fit in 3 copies. Switch to 2 copies for these.":`${failures.length} challan(s) could not fit the selected print layout; retry options are listed below.`);}
     catch(error:any){setError(error?.message||"Unable to download selected challans.");}finally{setBusy(false);}
   }
   async function selectAllMatchingGenerated(){
@@ -651,6 +724,36 @@ export default function ChallanWorkspace() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Copies per page"
+                  className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={copiesPerPage === 2}
+                    onClick={() => updateCopiesPerPage(2)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+                      copiesPerPage === 2
+                        ? "bg-red-600 text-white shadow-xs"
+                        : "text-neutral-600 hover:text-neutral-900"
+                    }`}
+                  >
+                    2 copies (School + Student)
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={copiesPerPage === 3}
+                    onClick={() => updateCopiesPerPage(3)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+                      copiesPerPage === 3
+                        ? "bg-red-600 text-white shadow-xs"
+                        : "text-neutral-600 hover:text-neutral-900"
+                    }`}
+                  >
+                    3 copies (School + Student + Bank)
+                  </button>
+                </div>
                 <button
                   type="button"
                   disabled={busy || !selectedGenerated.length}
@@ -947,7 +1050,23 @@ export default function ChallanWorkspace() {
           aria-label="Challans needing another layout"
           className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
         >
-          <h2 className="font-semibold">Some challans need a larger print cell</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">
+              {copiesPerPage === 3
+                ? "Some challans do not fit in 3 copies. Switch to 2 copies for these."
+                : "Some challans need a larger print cell"}
+            </h2>
+            {copiesPerPage === 3 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void retryAllWithTwoCopies()}
+                className="inline-flex h-8 items-center justify-center rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
+              >
+                Switch to 2 copies &amp; retry
+              </button>
+            )}
+          </div>
           <p>
             The valid records remain available in the PDF. Retry an affected challan using one copy per A4 page; this is a preview-only layout and does not change saved templates.
           </p>
@@ -1122,20 +1241,50 @@ export default function ChallanWorkspace() {
                 </label>
               ))}
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {canGenerate && (
                 <button
                   disabled={busy || !checked.length}
                   onClick={() => void generate()}
-                  className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
                 >
                   Generate selected ({checked.length})
                 </button>
               )}
+              <div
+                role="group"
+                aria-label="Copies per page"
+                className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={copiesPerPage === 2}
+                  onClick={() => updateCopiesPerPage(2)}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+                    copiesPerPage === 2
+                      ? "bg-red-600 text-white shadow-xs"
+                      : "text-neutral-600 hover:text-neutral-900"
+                  }`}
+                >
+                  2 copies (School + Student)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={copiesPerPage === 3}
+                  onClick={() => updateCopiesPerPage(3)}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+                    copiesPerPage === 3
+                      ? "bg-red-600 text-white shadow-xs"
+                      : "text-neutral-600 hover:text-neutral-900"
+                  }`}
+                >
+                  3 copies (School + Student + Bank)
+                </button>
+              </div>
               <button
                 disabled={busy || !checked.length}
                 onClick={() => prepare()}
-                className="rounded-lg bg-school-primary px-4 py-2 text-sm text-white disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
               >
                 Prepare bulk print ({checked.length} students)
               </button>

@@ -49,11 +49,20 @@ export const challanTemplateSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["challanHeightMm"], message: "A challan must be taller than it is wide." });
 });
 export type ChallanTemplate = z.infer<typeof challanTemplateSchema>;
+export type ChallanCopiesChoice = 2 | 3;
 export type ChallanPrintPanel = { challan: any; label: string };
-export function packChallanCopies(challans: any[], template: ChallanTemplate): ChallanPrintPanel[][] {
+export function packChallanCopies(
+  challans: any[],
+  template: ChallanTemplate,
+  options?: { onePerPage?: boolean },
+): ChallanPrintPanel[][] {
   const pages: ChallanPrintPanel[][] = []; let page: ChallanPrintPanel[] = [];
   const capacity = template.copiesPerPage;
   for (const challan of challans) {
+    if (options?.onePerPage && page.length) {
+      pages.push(page);
+      page = [];
+    }
     let copies = template.copyLabels.map((label) => ({ challan, label }));
     while (copies.length) {
       if (page.length && capacity - page.length < copies.length && copies.length <= capacity) {
@@ -121,6 +130,37 @@ export function normalizeStoredChallanTemplate(value: unknown): ChallanTemplate 
   if (legacy.dimensionMode === "CUSTOM" && Number(legacy.challanHeightMm) <= Number(legacy.challanWidthMm)) legacy.dimensionMode = "AUTO";
   const parsed = challanTemplateSchema.safeParse(legacy);
   return parsed.success ? parsed.data : defaultChallanTemplate();
+}
+
+/** Builds a per-request 2-up or 3-up A4 portrait template override without mutating the stored template. */
+export function buildChallanCopiesTemplate(storedTemplate: unknown, copies: ChallanCopiesChoice): ChallanTemplate {
+  const base = normalizeStoredChallanTemplate(storedTemplate);
+  const copyLabels = copies === 2 ? ["SCHOOL COPY", "STUDENT COPY"] : ["SCHOOL COPY", "STUDENT COPY", "BANK COPY"];
+  const candidate = copies === 2
+    ? {
+        ...base,
+        paper: "A4" as const,
+        orientation: "portrait" as const,
+        arrangement: "columns" as const,
+        copiesPerPage: 4 as const,
+        rows: 2,
+        columns: 2,
+        copyLabels,
+        dimensionMode: "AUTO" as const,
+      }
+    : {
+        ...base,
+        paper: "A4" as const,
+        orientation: "portrait" as const,
+        arrangement: "stacked" as const,
+        copiesPerPage: 3 as const,
+        rows: 3,
+        columns: 1,
+        copyLabels,
+      };
+  const parsed = challanTemplateSchema.safeParse(candidate);
+  if (parsed.success) return parsed.data;
+  return challanTemplateSchema.parse({ ...candidate, dimensionMode: "AUTO" });
 }
 export function challanGeometry(v: Omit<ChallanTemplate, never>) {
   const sizes = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4], Custom: [v.width, v.height] };
