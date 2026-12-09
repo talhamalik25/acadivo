@@ -1,0 +1,239 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Segoe UI", Arial, sans-serif;
+  --background: #ffffff;
+  --foreground: #111111;
+
+  /* Default brand tokens - Red/White */
+  --school-primary: #E0000B;
+  --school-primary-hover: #b91c1c;
+  --school-primary-light: #fef2f2;
+  --school-primary-border: #fecaca;
+  --school-accent: #ef4444;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: var(--school-primary);
+  color: #ffffff;
+}
+
+/* Brand helper classes */
+.bg-school-primary {
+  background-color: var(--school-primary);
+}
+.hover\:bg-school-primary-hover:hover {
+  background-color: var(--school-primary-hover);
+}
+.text-school-primary {
+  color: var(--school-primary);
+}
+.border-school-primary {
+  border-color: var(--school-primary);
+}
+.bg-school-primary-light {
+  background-color: var(--school-primary-light);
+}
+.border-school-primary-border {
+  border-color: var(--school-primary-border);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f4f4f5;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+/* Subtle grid background for SaaS header accents */
+.bg-grid-pattern {
+  background-size: 32px 32px;
+  background-image: linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+}
+
+/* Global Print Stylesheet */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print\:border-0 {
+    border: none !important;
+  }
+
+  .print\:p-0 {
+    padding: 0 !important;
+  }
+
+  .print\:shadow-none {
+    box-shadow: none !important;
+  }
+
+  article,
+  .printable-document,
+  .break-inside-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+
+
+/* Full-length product capture only; normal portal scrolling is unchanged. */
+html[data-screenshot-full="true"] .portal-shell { height: auto; min-height: 100vh; overflow: visible; }
+html[data-screenshot-full="true"] #workspace-content { flex: none; overflow: visible; }
+
+@media print { body:has(#workforce-payslip) * { visibility: hidden; } body:has(#workforce-payslip) #workforce-payslip, body:has(#workforce-payslip) #workforce-payslip * { visibility: visible; } #workforce-payslip { position: absolute; top:0; left:0; width:100%; max-width:none; } #workforce-payslip .no-print { display:none; } #workforce-payslip table { min-width:0; } }
+
+@media print { body:has(#workforce-payslip) .portal-shell, body:has(#workforce-payslip) .portal-content { height:auto !important; overflow:visible !important; } body:has(#workforce-payslip) .fixed:has(#workforce-payslip) { position:static !important; overflow:visible !important; padding:0 !important; } #workforce-payslip { box-shadow:none; } #workforce-payslip tr { break-inside:avoid; } }
+
+@media print { body:has(#parent-report) * { visibility:hidden; } body:has(#parent-report) #parent-report, body:has(#parent-report) #parent-report * { visibility:visible; } #parent-report { position:absolute; top:0; left:0; width:100%; max-width:none; } #parent-report .no-print { display:none; } body:has(#parent-report) .portal-shell, body:has(#parent-report) .portal-content { height:auto!important; overflow:visible!important; } body:has(#parent-report) .fixed:has(#parent-report) { position:static!important; padding:0!important; } }
+
+@media print {
+ @page { size: A4; margin: 14mm; }
+ body:has(#workforce-payslip) * { visibility: hidden; }
+ body:has(#workforce-payslip) #workforce-payslip, body:has(#workforce-payslip) #workforce-payslip * { visibility: visible; }
+ body:has(#workforce-payslip) #workforce-payslip { position:absolute; inset:0 auto auto 0; width:100%; max-width:none; padding:0; border:0; }
+ body:has(#workforce-payslip) .fixed:has(#workforce-payslip) {position:static!important;padding:0!important;overflow:visible!important;background:white;}
+ body:has(#workforce-payslip) .portal-shell, body:has(#workforce-payslip) .portal-content {height:auto!important;overflow:visible!important;}
+ #workforce-payslip .no-print, #workforce-payslip .no-print * { display:none!important; }
+}
+
+@media print {
+ body:has(#annual-marksheet) * {visibility:hidden;}
+ body:has(#annual-marksheet) #annual-marksheet, body:has(#annual-marksheet) #annual-marksheet * {visibility:visible;}
+ #annual-marksheet {position:absolute;inset:0 auto auto 0;width:100%;max-width:none;padding:0;}
+ #annual-marksheet .no-print {display:none!important;}
+ body:has(#annual-marksheet) .fixed:has(#annual-marksheet){position:static!important;padding:0!important;overflow:visible!important;}
+ body:has(#annual-marksheet) .portal-shell,body:has(#annual-marksheet) .portal-content {height:auto!important;overflow:visible!important;}
+}
+
+@media print {
+ body:has(#payroll-report) * {visibility:hidden;}
+ body:has(#payroll-report) #payroll-report,body:has(#payroll-report) #payroll-report * {visibility:visible;}
+ #payroll-report {position:absolute;inset:0 auto auto 0;width:100%;max-width:none;padding:0;}
+ #payroll-report .no-print {display:none!important;}
+ #payroll-report .overflow-x-auto {overflow:visible;}
+ #payroll-report th,#payroll-report td {padding:6px;font-size:10px;}
+ #payroll-report thead {display:table-header-group;}
+ #payroll-report tr {break-inside:avoid;}
+ body:has(#payroll-report) .fixed:has(#payroll-report){position:static!important;padding:0!important;overflow:visible!important;}
+ body:has(#payroll-report) .portal-shell,body:has(#payroll-report) .portal-content {height:auto!important;overflow:visible!important;}
+}
+
+/* Shared finance workspace system: preserve Acadivo red, neutral surfaces and navigation. */
+.finance-design-system {
+  --finance-border: #e4e4e7;
+  --finance-muted: #71717a;
+  --finance-surface: #fff;
+  min-width: 0;
+  color: #18181b;
+}
+.finance-design-system :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+.finance-design-system :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) { min-height: 42px; }
+.finance-design-system :is(input, select, textarea):focus-visible {
+  outline: 2px solid rgb(224 0 11 / 22%);
+  outline-offset: 1px;
+  border-color: var(--school-primary);
+}
+.finance-design-system [aria-label="Search and filters"] {
+  border-color: var(--finance-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 3%);
+}
+.finance-design-system table { border-collapse: separate; border-spacing: 0; }
+.finance-design-system table thead th { font-weight: 650; letter-spacing: .025em; }
+.finance-design-system table tbody tr { transition: background-color 120ms ease; }
+.finance-design-system table tbody tr:hover { background-color: #fafafa; }
+.finance-design-system :is(.overflow-x-auto, [class*="overflow-x-auto"]) { max-width: 100%; overscroll-behavior-x: contain; }
+.finance-design-system [role="dialog"] > :is(section, aside, form) { max-height: min(92dvh, 900px); overflow-y: auto; }
+.finance-design-system .finance-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.finance-design-system .finance-metric-card {
+  display: flex;
+  min-width: 0;
+  min-height: 104px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--finance-border);
+  border-radius: 12px;
+  background: var(--finance-surface);
+  padding: 16px;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 3%);
+}
+.finance-metric-copy { min-width: 0; }
+.finance-metric-copy p { color: var(--finance-muted); font-size: 12px; font-weight: 600; line-height: 1.35; }
+.finance-metric-copy strong { display: block; margin-top: 8px; overflow-wrap: anywhere; font-size: clamp(16px, 1.5vw, 21px); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.finance-metric-copy span { display: block; margin-top: 5px; color: var(--finance-muted); font-size: 11px; }
+.finance-metric-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 10px; }
+.finance-metric-icon--neutral { color: #3f3f46; background: #f4f4f5; }
+.finance-metric-icon--brand { color: #b91c1c; background: #fef2f2; }
+.finance-metric-icon--positive { color: #047857; background: #ecfdf5; }
+.finance-metric-icon--warning { color: #b45309; background: #fffbeb; }
+.finance-metric-icon--danger { color: #b91c1c; background: #fef2f2; }
+.finance-filter-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: start; gap: 12px; }
+.finance-filter-field { display: grid; min-width: 0; align-content: start; gap: 6px; color: #52525b; font-size: 12px; font-weight: 650; line-height: 16px; }
+.finance-filter-control, .finance-filter-clear { box-sizing: border-box; height: 44px; min-height: 44px; }
+.finance-filter-clear { align-self: end; border: 1px solid #d4d4d8; border-radius: 6px; background: #fff; padding: 0 16px; color: #52525b; font-size: 14px; font-weight: 600; }
+.finance-filter-clear:hover { background: #fafafa; }
+.finance-filter-toolbar--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+@media (max-width: 640px) { .finance-filter-toolbar, .finance-filter-toolbar--wide { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 641px) and (max-width: 1023px) { .finance-filter-toolbar--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.finance-challan-table tbody td { vertical-align: middle; }
+.finance-challan-table { width: max(100%, 1720px); min-width: 1720px; table-layout: fixed; }
+.finance-challan-table :is(th, td) { min-width: 0; white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+.finance-challan-table :is(th, td):first-child { width: 48px; min-width: 48px; max-width: 48px; }
+.finance-challan-table tbody td:nth-child(2) { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+.finance-challan-table tbody td:nth-child(4) { max-width: none; min-width: 250px; white-space: normal; word-break: normal; overflow-wrap: break-word; }
+.finance-challan-table tbody td:nth-child(4) small { line-height: 1.45; }
+.finance-challan-table tbody td:nth-child(7), .finance-challan-table tbody td:nth-child(8), .finance-challan-table tbody td:nth-child(9) { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.finance-challan-table tbody td:first-child input { vertical-align: middle; }
+.finance-challan-table tbody td:last-child > div { flex-wrap: nowrap; align-items: center; }
+.finance-design-system :is(main, #fee-defaulters-workspace) { min-width: 0; max-width: 100%; }
+.finance-challan-scroll { width: 100%; min-width: 0; max-width: 100%; }
+@media (max-width: 640px) {
+  .finance-design-system { min-width: 0; }
+  .finance-design-system :is(main, #fee-defaulters-workspace) { max-width: 100%; }
+  .finance-design-system .finance-metric-card { min-height: 92px; padding: 13px; }
+  .finance-design-system table { font-size: 12px; }
+  .finance-design-system [role="dialog"] { padding: 12px; }
+}

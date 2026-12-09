@@ -1,0 +1,70 @@
+{
+  "name": "acadivo-school-crm",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "dev:backend": "tsx watch src/server/index.ts",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsx --test tests/studentFeeDirectory.test.ts tests/assessmentMath.test.ts tests/examScheduleValidation.test.ts tests/examDepartment.integration.test.ts tests/financeExpenses.integration.test.ts tests/financeCollection.integration.test.ts tests/feeCollectionAllocation.test.ts tests/financeChallanDirectory.test.ts tests/challanLayout.test.ts tests/recordFilterOptions.test.ts tests/pinnedNavigation.test.ts tests/feeFrequency.test.ts tests/annualCharges.test.ts tests/universalImportSchema.test.ts",
+    "test:import": "node tests/universalImportSchema.cjs",
+    "lint": "next lint",
+    "seed": "tsx src/server/utils/seed.ts",
+    "backend": "tsx src/server/index.ts",
+    "security:check": "node scripts/security-scan.cjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "clsx": "^2.1.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.453.0",
+    "mongoose": "^8.7.2",
+    "next": "15.5.28",
+    "nodemailer": "^10.1.4",
+    "pdfkit": "^0.20.2",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sharp": "^0.35.5",
+    "tailwind-merge": "^2.5.4",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.7",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^20.17.0",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "15.5.28",
+    "postcss": "^8.5.23",
+    "tailwindcss": "^3.4.14",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.23",
+      "source-map-js": "^1.2.2",
+      "body-parser": "^1.20.9",
+      "postcss-selector-parser": "^7.1.6",
+      "qs": "^6.16.2"
+    }
+  }
+}
