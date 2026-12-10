@@ -3,8 +3,9 @@ import {RecordFilters,matchesRecordSearch} from "@/components/RecordFilters";
 import { printSchoolDocument } from "@/lib/print-school-document";
 
 import { FeeDocument } from "@/components/SchoolDocuments";
+import ReceiptSlipDialog from "@/components/ReceiptSlipDialog";
 import { useEffect, useState } from "react";
-import { Printer, Search, CheckCircle2 } from "lucide-react";
+import { Printer, Search, CheckCircle2, ReceiptText } from "lucide-react";
 import { financeApi } from "@/lib/financeApi";
 import { useAuth } from "@/lib/auth-context";
 import FeeRecordsTabs from "@/components/FeeRecordsTabs";
@@ -17,6 +18,7 @@ export default function PrintableReceiptPage() {
   const [selectedChallanId, setSelectedChallanId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [slipOpen, setSlipOpen] = useState(false);
 
   const loadReceipt = async (cId: string) => {
     setLoading(true);
@@ -86,16 +88,26 @@ export default function PrintableReceiptPage() {
           </p>
         </div>
 
-        <button
-          onClick={() =>
-            void printSchoolDocument(document.querySelector(".fee-receipt-copies")).catch((e) => setError(e.message))
-          }
-          disabled={!payment}
-          className="inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50"
-        >
-          <Printer size={16} />
-          Print Receipt
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSlipOpen(true)}
+            disabled={!payment}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 px-4 py-2 text-xs font-bold text-zinc-800 shadow-xs disabled:opacity-50"
+          >
+            <ReceiptText size={16} />
+            Print / Reprint slip
+          </button>
+          <button
+            onClick={() =>
+              void printSchoolDocument(document.querySelector(".fee-receipt-copies")).catch((e) => setError(e.message))
+            }
+            disabled={!payment}
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+          >
+            <Printer size={16} />
+            Print Receipt
+          </button>
+        </div>
       </div>
 
       {paidChallans.length>0&&<RecordFilters search={search} onSearch={setSearch} placeholder="Search receipt, student, admission or month" count={filteredPaid.length} total={paidChallans.length} onReset={()=>setSearch("")}/>}
@@ -150,6 +162,17 @@ export default function PrintableReceiptPage() {
       )}
 
       {payment && <FeeDocument challan={payment.challanId} payment={payment} />}
+
+      {slipOpen && payment && (
+        <ReceiptSlipDialog
+          payment={payment}
+          mode="reprint"
+          onClose={() => {
+            setSlipOpen(false);
+            if (selectedChallanId) void loadReceipt(selectedChallanId);
+          }}
+        />
+      )}
     </main>
   );
 }

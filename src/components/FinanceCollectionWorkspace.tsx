@@ -26,6 +26,11 @@ import { financeApi } from "@/lib/financeApi";
 import { schoolAdminApi } from "@/lib/schoolAdminApi";
 import { feeMonthFromRecord, feeMonthLabel } from "@/lib/fee-math";
 import FinancialDocumentPreview from "@/components/FinancialDocumentPreview";
+import ReceiptSlipDialog from "@/components/ReceiptSlipDialog";
+import {
+  shouldPrintReceiptSlip,
+  ReceiptSlipSettings,
+} from "@/lib/challan-template";
 import { useAuth } from "@/lib/auth-context";
 import { allocateOldestFirst, calculateFeeAllocation } from "@/lib/fee-collection-math";
 import { filterOptionsByParent, normalizeFilterOptions, validFilterValue } from "@/lib/record-filter-options";
@@ -89,6 +94,10 @@ export function FinanceCollectionWorkspace() {
   const [loadError, setLoadError] = useState("");
   const [receipt, setReceipt] = useState<any>(null);
   const [openingReceipt, setOpeningReceipt] = useState(false);
+  const [slipSettings, setSlipSettings] = useState<ReceiptSlipSettings | null>(null);
+  const [printSlip, setPrintSlip] = useState(true);
+  const [successReceipt, setSuccessReceipt] = useState<any>(null);
+  const [successAutoPrint, setSuccessAutoPrint] = useState(true);
   const [ledger, setLedger] = useState<any>(null);
   const [openingLedger, setOpeningLedger] = useState(false);
 
@@ -173,6 +182,25 @@ export function FinanceCollectionWorkspace() {
     return () => { live = false; };
   }, []);
 
+  useEffect(() => {
+    let live = true;
+    financeApi
+      .getReceiptSlipSettings()
+      .then((response) => {
+        if (!live) return;
+        const settings = response?.data?.settings;
+        if (!settings) return;
+        setSlipSettings(settings);
+        setPrintSlip(settings.behavior !== "NEVER");
+      })
+      .catch(() => {
+        /* fall back to the built-in default (ask, print) if settings cannot load */
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const eligibleSectionOptions = useMemo(() => filterOptionsByParent(filterOptions.sections, filterClass).filter((section:any) => {
     if (filterCategory) {
       const categoryClasses = filterOptions.classes.filter((item:any) => String(item.classCategoryId) === filterCategory).map((item:any) => String(item._id));
@@ -254,11 +282,21 @@ export function FinanceCollectionWorkspace() {
       });
       await loadChallans();
       const firstChallanId = allocations.find(row => row.amountPKR > 0)?.challanId || allocations[0].challanId;
+      const behavior = slipSettings?.behavior || "ASK";
+      const willPrint = shouldPrintReceiptSlip(behavior, printSlip);
       setSelectedChallan(null);
       requestId.current = "";
-      await openReceipt(firstChallanId);
+      try {
+        const receiptResponse = await financeApi.getReceipt(firstChallanId);
+        setSuccessAutoPrint(willPrint);
+        setSuccessReceipt(receiptResponse.data);
+      } catch {
+        await openReceipt(firstChallanId);
+      }
       setNotice(
-        `Payment of PKR ${formatPKR(totalAmount)} collected across ${allocations.length} fee obligation(s). Receipt ${response.data?.receiptNumber || ""} is open for printing or download.`,
+        willPrint
+          ? `Payment of PKR ${formatPKR(totalAmount)} collected. Receipt ${response.data?.receiptNumber || ""} recorded and slip ready to print.`
+          : `Payment of PKR ${formatPKR(totalAmount)} collected. Receipt ${response.data?.receiptNumber || ""} recorded. No slip was printed; reprint any time from the Receipts page.`,
       );
       setTimeout(() => setNotice(null), 4000);
     } catch (e: any) {
@@ -959,6 +997,26 @@ export function FinanceCollectionWorkspace() {
                 {payMethod !== "Cash" && <div><label className="block font-bold text-zinc-700 uppercase mb-1">Payment Reference (optional)</label><input maxLength={160} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" placeholder="Bank / cheque / transaction reference" /></div>}
                 <div><label className="block font-bold text-zinc-700 uppercase mb-1">Remarks (optional)</label><textarea maxLength={500} value={paymentRemarks} onChange={e=>setPaymentRemarks(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" rows={2} /></div>
 
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                  <label className="flex items-center gap-2 font-bold text-zinc-800">
+                    <input
+                      type="checkbox"
+                      checked={slipSettings?.behavior === "ALWAYS" ? true : slipSettings?.behavior === "NEVER" ? false : printSlip}
+                      disabled={Boolean(slipSettings && slipSettings.behavior !== "ASK")}
+                      onChange={(e) => setPrintSlip(e.target.checked)}
+                      className="h-4 w-4 accent-school-primary disabled:opacity-60"
+                    />
+                    Print receipt slip
+                  </label>
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    {slipSettings?.behavior === "ALWAYS"
+                      ? "This school always prints a slip after payment. Change this in Finance settings."
+                      : slipSettings?.behavior === "NEVER"
+                        ? "This school records receipts without printing slips. Change this in Finance settings."
+                        : "The receipt is always recorded for accounting. Untick to skip printing this slip; you can reprint later from the Receipts page."}
+                  </p>
+                </div>
+
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200">
                   <button
@@ -982,6 +1040,17 @@ export function FinanceCollectionWorkspace() {
         )}
       </Presence>
       {receipt && <FinancialDocumentPreview challan={receipt.challanId} payment={receipt} onClose={() => setReceipt(null)} />}
+      {successReceipt && (
+        <ReceiptSlipDialog
+          payment={successReceipt}
+          mode="success"
+          initialPrint={successAutoPrint}
+          onClose={() => {
+            setSuccessReceipt(null);
+            setReceipt(null);
+          }}
+        />
+      )}
       <Presence show={Boolean(ledger)} kind="modal">
         {ledger && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Student fee ledger" className="max-h-[90vh] w-full max-w-5xl overflow-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3 border-b pb-3"><div><h2 className="text-lg font-bold">Student fee ledger</h2><p className="text-sm text-zinc-500">{ledger.student?.name} · {ledger.student?.className} · Roll {ledger.student?.rollNumber}</p></div><button onClick={()=>setLedger(null)} className="rounded-lg border px-3 py-2 text-sm">Close</button></div><div className="my-4 grid gap-3 sm:grid-cols-3">{[["Charged",ledger.summary?.totalCharged],["Paid",ledger.summary?.totalPaid],["Outstanding",ledger.summary?.remainingBalance],["Current month",ledger.summary?.currentMonthPayable],["Previous months",ledger.summary?.previousMonthsOutstanding],["Late fines",ledger.summary?.outstandingLateFines],["Payments received",ledger.summary?.totalPaymentsReceived]].map(([label,value])=><div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-zinc-500">{label}</p><strong>PKR {formatPKR(Number(value||0))}</strong></div>)}</div><h3 className="mb-2 font-semibold">Month-wise fee history</h3><div className="mb-5 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-zinc-50"><tr>{["Month / type","Original","Concession","Fine","Net payable","Paid","Remaining","Due date","Payment date","Status","Receipt"].map(x=><th className="p-2" key={x}>{x}</th>)}</tr></thead><tbody>{(ledger.challans||[]).map((row:any)=><tr className="border-t" key={row._id}><td className="p-2">{feeMonthLabel(row.monthKey)} · {row.feeStructureTitle||row.feeBreakdown?.feeType||"Fee"}<small className="block text-zinc-500">{row.academicSession}</small></td><td className="p-2">{formatPKR(row.originalFeeAmountPKR)}</td><td className="p-2">{formatPKR(row.concessionsPKR)}</td><td className="p-2">{formatPKR(row.fineAmountPKR)}</td><td className="p-2">{formatPKR(row.netPayablePKR)}</td><td className="p-2">{formatPKR(row.amountPaidPKR)}</td><td className="p-2 font-semibold">{formatPKR(row.outstandingPKR)}</td><td className="p-2">{row.dueDate?new Date(row.dueDate).toLocaleDateString():"—"}</td><td className="p-2">{row.lastPaymentDate?new Date(row.lastPaymentDate).toLocaleDateString():"—"}</td><td className="p-2">{row.paymentStatus}</td><td className="p-2">{row.amountPaidPKR>0&&<button onClick={()=>void openReceipt(String(row._id))} className="underline">View receipt</button>}</td></tr>)}</tbody></table></div><h3 className="mb-2 font-semibold">Payment transaction history</h3><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-zinc-50"><tr>{["Date","Receipt","Challan","Method / reference","Amount PKR","Collected by",""].map((x,index)=><th className="p-2" key={`${x}-${index}`}>{x}</th>)}</tr></thead><tbody>{(ledger.payments||[]).map((payment:any)=><tr className="border-t" key={payment._id}><td className="p-2">{new Date(payment.paidAt).toLocaleDateString()}</td><td className="p-2 font-mono">{payment.collectionReceiptNumber||payment.receiptNumber}</td><td className="p-2 font-mono">{ledger.challans?.find((row:any)=>String(row._id)===String(payment.challanId))?.challanNumber}</td><td className="p-2">{payment.paymentMethod}{payment.transactionReference?` · ${payment.transactionReference}`:""}</td><td className="p-2 font-semibold">PKR {formatPKR(payment.amountPKR)}</td><td className="p-2">{payment.collectedByUserName||"—"}</td><td className="p-2"><button disabled={openingReceipt} onClick={()=>void openReceiptByPayment(String(payment._id))} className="underline disabled:opacity-50">Receipt</button></td></tr>)}</tbody></table></div>{!(ledger.payments||[]).length&&<p className="py-5 text-sm text-zinc-500">No payments recorded for this student yet.</p>}</section></div>}
       </Presence>

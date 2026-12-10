@@ -1,5 +1,6 @@
 "use client";
 import {FinanceReminderSettings} from "@/components/FinanceReminderSettings";
+import {ReceiptSlipSettings} from "@/components/ReceiptSlipSettings";
 
 
 
@@ -193,6 +194,8 @@ export default function FinanceSettingsPage() {
           </button>
         </div>
       </form>
+
+      <ReceiptSlipSettings />
     </div>
   );
 }
