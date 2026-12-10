@@ -621,6 +621,7 @@ router.get(
 );
 router.get("/expenses/report", requireUserType(...allowedRoles), requirePermission("fees.view"), FinanceController.exportExpenses);
 router.get("/expenses/:expenseId/attachment", requireUserType(...allowedRoles), requirePermission("fees.view"), FinanceController.getExpenseAttachment);
+router.get("/expenses/:expenseId/audit", requireUserType(...allowedRoles), requirePermission("fees.view"), FinanceController.getExpenseAudit);
 router.put("/expenses/:expenseId/attachment", requireUserType(...allowedRoles), requirePermission("fees.update"), validate(z.object({filename:z.string().trim().min(1).max(180),mime:z.enum(["application/pdf","image/jpeg","image/png","image/webp"]),data:z.string().max(7_100_000)}).strict()), FinanceController.saveExpenseAttachment);
 router.delete("/expenses/:expenseId/attachment", requireUserType(...allowedRoles), requirePermission("fees.delete"), FinanceController.deleteExpenseAttachment);
 router.post(

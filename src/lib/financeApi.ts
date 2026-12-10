@@ -70,11 +70,32 @@ export const financeApi = {
       body: JSON.stringify(batchData),
     }),
   previewBulkChallans: (batchData: any) => apiFetch("/finance/preview-batch", {method:"POST", body:JSON.stringify(batchData)}),
-  getExpenses: (category?: string) => {
+  getExpenses: (filters: {
+    category?: string;
+    categories?: string[];
+    search?: string;
+    paymentMethod?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}) => {
     const params = new URLSearchParams();
-    if (category) params.append("category", category);
-    return apiFetch(`/finance/expenses?${params.toString()}`);
+    if (filters.category && filters.category !== "ALL") params.append("category", filters.category);
+    if (filters.categories?.length) params.append("categories", filters.categories.join(","));
+    if (filters.search) params.append("search", filters.search);
+    if (filters.paymentMethod && filters.paymentMethod !== "ALL") params.append("paymentMethod", filters.paymentMethod);
+    if (filters.status && filters.status !== "ALL") params.append("status", filters.status);
+    if (filters.from) params.append("from", filters.from);
+    if (filters.to) params.append("to", filters.to);
+    if (filters.page !== undefined) params.append("page", String(filters.page));
+    if (filters.limit !== undefined) params.append("limit", String(filters.limit));
+    const qs = params.toString();
+    return apiFetch(`/finance/expenses${qs ? `?${qs}` : ""}`);
   },
+  getExpenseAudit: (expenseId: string) =>
+    apiFetch(`/finance/expenses/${encodeURIComponent(expenseId)}/audit`),
   createExpense: (expenseData: any) =>
     apiFetch("/finance/expenses", {
       method: "POST",

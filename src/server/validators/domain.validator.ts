@@ -465,6 +465,19 @@ export const ExpenseSchema = z.object({
   receiptRef: z.string().optional(),
 }).strict();
 export const ExpenseUpdateSchema = ExpenseSchema.partial().strict().refine((value) => Object.keys(value).length > 0, "Provide at least one expense field to update.");
+export const ExpenseListQuerySchema = z
+  .object({
+    category: z.string().trim().max(40).optional(),
+    categories: z.string().trim().max(400).optional(),
+    search: z.string().trim().max(120).optional(),
+    paymentMethod: z.enum(["Cash", "Bank Transfer", "Cheque", "Online", "Other"]).optional(),
+    status: z.enum(["ACTIVE", "VOIDED", "ALL"]).optional(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD dates.").optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD dates.").optional(),
+    page: z.coerce.number().int().min(1).max(100000).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
 
 export const ExamScheduleSchema = z
   .object({

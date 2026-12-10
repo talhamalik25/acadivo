@@ -1456,12 +1456,101 @@ export class FinanceService {
   }
 
   // 7. EXPENSES MANAGEMENT
-  static async getExpenses(schoolId: string, categoryFilter?: string) {
+  private static expenseSnapshot(expense: any) {
+    return {
+      title: expense.title,
+      category: expense.category,
+      amountPKR: expense.amountPKR,
+      expenseDate: expense.expenseDate,
+      paymentMethod: expense.paymentMethod,
+      vendorName: expense.vendorName || "",
+      receiptRef: expense.receiptRef || "",
+      description: expense.description || "",
+    };
+  }
+
+  static async getExpenses(
+    schoolId: string,
+    filters: {
+      category?: string;
+      categories?: string[];
+      search?: string;
+      paymentMethod?: string;
+      status?: string;
+      from?: string;
+      to?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ): Promise<any> {
     const query: any = { schoolId, category: { $ne: "Salary" } };
-    if(categoryFilter==="Salary")return [];
-    if (categoryFilter && categoryFilter !== "ALL")
-      query.category = categoryFilter;
-    return Expense.find(query).sort({ expenseDate: -1 });
+    // Salary is intentionally excluded from operational expenses (matches the original guard).
+    if (filters.category === "Salary") query.category = "__salary_excluded__";
+    const categories = (filters.categories || []).filter((value) => value && value !== "Salary");
+    if (categories.length) query.category = { $in: categories };
+    else if (filters.category && filters.category !== "ALL") query.category = filters.category;
+
+    if (filters.paymentMethod) query.paymentMethod = filters.paymentMethod;
+    if (filters.status === "ACTIVE") query.isVoided = { $ne: true };
+    else if (filters.status === "VOIDED") query.isVoided = true;
+
+    if (filters.from || filters.to) {
+      query.expenseDate = {};
+      if (filters.from) query.expenseDate.$gte = new Date(`${filters.from}T00:00:00+05:00`);
+      if (filters.to) query.expenseDate.$lte = new Date(`${filters.to}T23:59:59.999+05:00`);
+    }
+    if (filters.search && filters.search.trim()) {
+      const rx = new RegExp(filters.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      query.$or = [{ title: rx }, { vendorName: rx }, { receiptRef: rx }, { description: rx }];
+    }
+
+    const paginated = filters.page !== undefined || filters.limit !== undefined;
+    if (!paginated) return Expense.find(query).sort({ expenseDate: -1 }).lean();
+
+    const limit = Math.min(Math.max(1, filters.limit ?? 25), 100);
+    const page = Math.max(1, filters.page ?? 1);
+    const [total, records] = await Promise.all([
+      Expense.countDocuments(query),
+      Expense.find(query)
+        .sort({ expenseDate: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ]);
+    const totalAmountPKR = records.reduce((sum, row: any) => sum + Number(row.amountPKR || 0), 0);
+    return {
+      records,
+      total,
+      totalAmountPKR: Math.round(totalAmountPKR * 100) / 100,
+      page,
+      limit,
+    };
+  }
+
+  /** Tenant-scoped correction history for a single expense, newest last. */
+  static async getExpenseAuditTrail(schoolId: string, expenseId: string) {
+    const expense: any = await Expense.findOne({ _id: expenseId, schoolId }).lean();
+    if (!expense) throw { statusCode: 404, message: "Expense entry not found." };
+    const logs = await AuditLog.find({
+      schoolId,
+      entityId: String(expenseId),
+      action: { $in: ["EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_VOIDED"] },
+    })
+      .sort({ createdAt: 1 })
+      .lean();
+    return {
+      expense,
+      timeline: logs.map((log: any) => ({
+        id: String(log._id),
+        action: log.action,
+        actorName: log.actorName || "Finance user",
+        actorEmail: log.actorEmail || "",
+        details: log.details || "",
+        previousValue: log.previousValue ?? null,
+        newValue: log.newValue ?? null,
+        createdAt: log.createdAt,
+      })),
+    };
   }
 
   static async createExpense(schoolId: string, data: any, userName: string) {
@@ -1475,7 +1564,10 @@ export class FinanceService {
     await AuditLog.create({
       schoolId,
       action: "EXPENSE_CREATED",
+      actorName: userName,
       performedByName: userName,
+      entityId: String(expense._id),
+      newValue: this.expenseSnapshot(expense),
       details: `Created expense: ${expense.title} (PKR ${expense.amountPKR}) under category ${expense.category}.`,
     });
 
@@ -1487,10 +1579,19 @@ export class FinanceService {
     const expense = await Expense.findOne({ _id: expenseId, schoolId });
     if (!expense) throw { statusCode: 404, message: "Expense entry not found." };
     if (expense.isVoided) throw { statusCode: 409, message: "Voided expenses are immutable; create a correcting expense instead." };
-    const previous = { title: expense.title, category: expense.category, amountPKR: expense.amountPKR, expenseDate: expense.expenseDate, paymentMethod: expense.paymentMethod, vendorName: expense.vendorName };
+    const previous = this.expenseSnapshot(expense);
     Object.assign(expense, data);
     await expense.save();
-    await AuditLog.create({ schoolId, action: "EXPENSE_UPDATED", performedByName: userName, details: `Updated expense ${expense.title} (${expense._id}). Previous amount PKR ${previous.amountPKR}; current amount PKR ${expense.amountPKR}.` });
+    await AuditLog.create({
+      schoolId,
+      action: "EXPENSE_UPDATED",
+      actorName: userName,
+      performedByName: userName,
+      entityId: String(expense._id),
+      previousValue: previous,
+      newValue: this.expenseSnapshot(expense),
+      details: `Updated expense ${expense.title} (${expense._id}). Previous amount PKR ${previous.amountPKR}; current amount PKR ${expense.amountPKR}.`,
+    });
     return expense;
   }
 
@@ -1511,7 +1612,11 @@ export class FinanceService {
     await AuditLog.create({
       schoolId,
       action: "EXPENSE_VOIDED",
+      actorName: userName,
       performedByName: userName,
+      entityId: String(expense._id),
+      previousValue: { isVoided: false },
+      newValue: { isVoided: true, voidReason },
       details: `Voided expense: ${expense.title} (PKR ${expense.amountPKR}). Reason: ${voidReason}`,
     });
 

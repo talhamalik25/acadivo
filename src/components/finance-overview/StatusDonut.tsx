@@ -10,11 +10,15 @@ export function StatusDonut({
   subtitle,
   total,
   segments,
+  emptyMessage = "No challans generated yet.",
+  centerUnit = "total challans",
 }: {
   title: string;
   subtitle: string;
   total: number;
   segments: DonutSegment[];
+  emptyMessage?: string;
+  centerUnit?: string;
 }) {
   const id = useId();
   const [hovered, setHovered] = useState<number | null>(null);
@@ -38,7 +42,7 @@ export function StatusDonut({
         <div className="mt-4 flex flex-1 min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-neutral-100 bg-neutral-50/70 px-4 py-6 text-center dark:border-neutral-800 dark:bg-neutral-800/40">
           <PieChart className="h-5 w-5 text-neutral-400" aria-hidden="true" />
           <p className="text-xs font-medium text-neutral-600 dark:text-neutral-300">
-            No challans generated yet.
+            {emptyMessage}
           </p>
         </div>
       ) : (
@@ -77,7 +81,7 @@ export function StatusDonut({
                 {hovered !== null ? visible[hovered]?.value.toLocaleString() : total.toLocaleString()}
               </text>
               <text x="60" y="72" textAnchor="middle" fill="#737373" fontSize="9">
-                {hovered !== null ? visible[hovered]?.label : "total challans"}
+                {hovered !== null ? visible[hovered]?.label : centerUnit}
               </text>
             </svg>
           </div>

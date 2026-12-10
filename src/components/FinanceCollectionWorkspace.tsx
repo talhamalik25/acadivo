@@ -6,8 +6,9 @@ import { invoiceTotals } from "@/lib/fee-math";
 import { StudentAvatar } from "@/components/StudentAvatar";
 
 import { Presence } from "@/components/Motion";
-import { confirmAction, requestReason } from "@/components/ConfirmationHost";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { requestReason } from "@/components/ConfirmationHost";
+import { PaymentDialog, type CollectedResult } from "@/components/fee-collection/PaymentDialog";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BadgeDollarSign,
   CheckCircle2,
@@ -20,19 +21,14 @@ import {
   ReceiptText,
   Search,
   TriangleAlert,
-  X,
 } from "lucide-react";
 import { financeApi } from "@/lib/financeApi";
 import { schoolAdminApi } from "@/lib/schoolAdminApi";
 import { feeMonthFromRecord, feeMonthLabel } from "@/lib/fee-math";
 import FinancialDocumentPreview from "@/components/FinancialDocumentPreview";
 import ReceiptSlipDialog from "@/components/ReceiptSlipDialog";
-import {
-  shouldPrintReceiptSlip,
-  ReceiptSlipSettings,
-} from "@/lib/challan-template";
+import { ReceiptSlipSettings } from "@/lib/challan-template";
 import { useAuth } from "@/lib/auth-context";
-import { allocateOldestFirst, calculateFeeAllocation } from "@/lib/fee-collection-math";
 import { filterOptionsByParent, normalizeFilterOptions, validFilterValue } from "@/lib/record-filter-options";
 
 interface ChallanRecord {
@@ -83,7 +79,6 @@ const formatStatusChipLabel = (status: string) =>
 export function FinanceCollectionWorkspace() {
   const { user } = useAuth();
   const canAdjustFees = Boolean(user?.permissions?.includes("fees.update"));
-  const requestId = useRef("");
   const [search, setSearch] = useState("");
   const [filterClass,setFilterClass]=useState(""),[filterMonth,setFilterMonth]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi"}).format(new Date()).slice(0,7)),[filterSection,setFilterSection]=useState(""),[filterCategory,setFilterCategory]=useState(""),[filterSession,setFilterSession]=useState("");
   const [filterOptions,setFilterOptions]=useState<any>({classes:[],sections:[],categories:[],sessions:[]});
@@ -95,7 +90,6 @@ export function FinanceCollectionWorkspace() {
   const [receipt, setReceipt] = useState<any>(null);
   const [openingReceipt, setOpeningReceipt] = useState(false);
   const [slipSettings, setSlipSettings] = useState<ReceiptSlipSettings | null>(null);
-  const [printSlip, setPrintSlip] = useState(true);
   const [successReceipt, setSuccessReceipt] = useState<any>(null);
   const [successAutoPrint, setSuccessAutoPrint] = useState(true);
   const [ledger, setLedger] = useState<any>(null);
@@ -191,7 +185,6 @@ export function FinanceCollectionWorkspace() {
         const settings = response?.data?.settings;
         if (!settings) return;
         setSlipSettings(settings);
-        setPrintSlip(settings.behavior !== "NEVER");
       })
       .catch(() => {
         /* fall back to the built-in default (ask, print) if settings cannot load */
@@ -213,97 +206,37 @@ export function FinanceCollectionWorkspace() {
   }, [filterSection, eligibleSectionOptions]);
 
   useRecordRefresh(loadChallans, ["finance"]);
-  // Modal Collect State
+  // Collect dialog: only the open challan lives here; per-payment detail state
+  // now lives inside <PaymentDialog/>.
   const [selectedChallan, setSelectedChallan] = useState<ChallanRecord | null>(
     null,
   );
-  const [collectionObligations, setCollectionObligations] = useState<any[]>([]);
-  const [selectedObligationIds, setSelectedObligationIds] = useState<string[]>([]);
-  const [obligationAmounts, setObligationAmounts] = useState<Record<string, number>>({});
-  const [discountAdjustments, setDiscountAdjustments] = useState<Record<string, number>>({});
-  const [discountReasons, setDiscountReasons] = useState<Record<string, string>>({});
-  const [allocationMode, setAllocationMode] = useState<"MANUAL" | "OLDEST_FIRST">("MANUAL");
-  const [autoReceivedAmount, setAutoReceivedAmount] = useState("");
-  const [fineAdjustments, setFineAdjustments] = useState<Record<string, number>>({});
-  const [fineReasons, setFineReasons] = useState<Record<string, string>>({});
-  const [componentModeIds, setComponentModeIds] = useState<string[]>([]);
-  const [componentAmounts, setComponentAmounts] = useState<Record<string,Record<string,number>>>({});
-  const [loadingObligations, setLoadingObligations] = useState(false);
-  const [payMethod, setPayMethod] = useState<
-    "Cash" | "Bank Transfer" | "Online" | "Cheque" | "Other"
-  >("Cash");
-  const [paymentDate, setPaymentDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()));
-  const [paymentReference, setPaymentReference] = useState("");
-  const [paymentRemarks, setPaymentRemarks] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
-  const handleOpenCollect = async (c: ChallanRecord) => {
-    requestId.current = "";
+  const handleOpenCollect = (c: ChallanRecord) => {
     setSelectedChallan(c);
-    setCollectionObligations([]); setSelectedObligationIds([]); setObligationAmounts({}); setDiscountAdjustments({}); setDiscountReasons({}); setAllocationMode("MANUAL"); setAutoReceivedAmount(""); setFineAdjustments({}); setFineReasons({}); setComponentModeIds([]); setComponentAmounts({}); setLoadingObligations(true);
-    setPaymentDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()));
-    setPaymentReference("");
-    setPaymentRemarks("");
-    try {
-      const response = await financeApi.getCollectionObligations(c.studentId);
-      const rows = (response.data?.obligations || []).filter((row:any) => Number(row.payableAmountPKR) > 0);
-      setCollectionObligations(rows);
-      const currentMonthRows=rows.filter((row:any)=>row.monthKey===filterMonth);
-      setSelectedObligationIds(currentMonthRows.map((row:any) => String(row._id)));
-      setObligationAmounts(Object.fromEntries(rows.map((row:any) => [String(row._id), Number(row.payableAmountPKR)])));
-      setFineAdjustments(Object.fromEntries(rows.map((row:any) => [String(row._id), Number(row.fineAdjustmentLimitPKR||0)])));
-    } catch (error:any) { setLoadError(error?.message || "Unable to load outstanding fee obligations."); }
-    finally { setLoadingObligations(false); }
   };
 
-  const handleCollectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const allocations = collectionObligations.filter(row => selectedObligationIds.includes(String(row._id))).map(row => { const id=String(row._id); const components=componentModeIds.includes(id)?(row.components||[]).filter((item:any)=>Number(componentAmounts[id]?.[item.key]||0)>0).map((item:any)=>({key:item.key,label:item.label,amountPKR:Number(componentAmounts[id]?.[item.key]||0),feeComponentId:item.feeComponentId,componentType:item.componentType,billingFrequency:item.billingFrequency})):undefined; const fine=Number(fineAdjustments[id] ?? row.fineAdjustmentLimitPKR ?? 0), fineLimit=Number(row.fineAdjustmentLimitPKR||0), discount=Number(discountAdjustments[id]||0); return { challanId:id, amountPKR:components?.length?components.reduce((sum:number,item:any)=>sum+item.amountPKR,0):componentModeIds.includes(id)?0:Number(obligationAmounts[id]||0), ...(components?.length?{components}:{}), ...(fine<fineLimit?{adjustedLateFinePKR:fine,fineAdjustmentReason:fineReasons[id]||""}:{}), ...(discount>0?{discountPKR:discount,discountReason:discountReasons[id]||""}:{}) }; });
-    const totalAmount = allocations.reduce((sum,row) => sum + row.amountPKR, 0);
-    if (!selectedChallan || !allocations.length || totalAmount <= 0 || allocations.some(row => { const obligation=collectionObligations.find(item=>String(item._id)===row.challanId); const adjustedFine=Number(fineAdjustments[row.challanId]??obligation?.fineAdjustmentLimitPKR??0); const discount=Number(discountAdjustments[row.challanId]||0); const maximum=Number(obligation?.payableAmountPKR||0)-(Number(obligation?.fineAdjustmentLimitPKR||0)-adjustedFine)-discount; return row.amountPKR < 0 || row.amountPKR > maximum+0.01 || (discount>0 && (!canAdjustFees || !discountReasons[row.challanId]?.trim())) || (adjustedFine<Number(obligation?.fineAdjustmentLimitPKR||0) && (!canAdjustFees || !fineReasons[row.challanId]?.trim())); }) || submitting || loadingObligations) return;
-
-    // Confirmation dialog check
-    const confirmChoice = await confirmAction(
-      `Confirm collecting PKR ${totalAmount.toLocaleString()} across ${allocations.length} fee obligation(s) via ${payMethod} for ${selectedChallan.studentName}?`,
-    );
-    if (!confirmChoice) return;
-
-    setSubmitting(true);
+  const handleCollected = async ({
+    firstChallanId,
+    totalAmountPKR,
+    willPrint,
+    receiptNumber,
+  }: CollectedResult) => {
+    await loadChallans();
+    setSelectedChallan(null);
     try {
-      requestId.current ||= crypto.randomUUID();
-      const response = await financeApi.collectMultiplePayments({
-        requestId: requestId.current,
-        studentId: selectedChallan.studentId,
-        allocations,
-        paymentMethod: payMethod,
-        paymentDate,
-        transactionReference: paymentReference.trim() || undefined,
-        remarks: paymentRemarks.trim() || undefined,
-      });
-      await loadChallans();
-      const firstChallanId = allocations.find(row => row.amountPKR > 0)?.challanId || allocations[0].challanId;
-      const behavior = slipSettings?.behavior || "ASK";
-      const willPrint = shouldPrintReceiptSlip(behavior, printSlip);
-      setSelectedChallan(null);
-      requestId.current = "";
-      try {
-        const receiptResponse = await financeApi.getReceipt(firstChallanId);
-        setSuccessAutoPrint(willPrint);
-        setSuccessReceipt(receiptResponse.data);
-      } catch {
-        await openReceipt(firstChallanId);
-      }
-      setNotice(
-        willPrint
-          ? `Payment of PKR ${formatPKR(totalAmount)} collected. Receipt ${response.data?.receiptNumber || ""} recorded and slip ready to print.`
-          : `Payment of PKR ${formatPKR(totalAmount)} collected. Receipt ${response.data?.receiptNumber || ""} recorded. No slip was printed; reprint any time from the Receipts page.`,
-      );
-      setTimeout(() => setNotice(null), 4000);
-    } catch (e: any) {
-      setLoadError(e.message);
-    } finally {
-      setSubmitting(false);
+      const receiptResponse = await financeApi.getReceipt(firstChallanId);
+      setSuccessAutoPrint(willPrint);
+      setSuccessReceipt(receiptResponse.data);
+    } catch {
+      await openReceipt(firstChallanId);
     }
+    setNotice(
+      willPrint
+        ? `Payment of PKR ${formatPKR(totalAmountPKR)} collected. Receipt ${receiptNumber || ""} recorded and slip ready to print.`
+        : `Payment of PKR ${formatPKR(totalAmountPKR)} collected. Receipt ${receiptNumber || ""} recorded. No slip was printed; reprint any time from the Receipts page.`,
+    );
+    setTimeout(() => setNotice(null), 4000);
   };
 
   const handleVoidChallan = async (c: ChallanRecord) => {
@@ -382,11 +315,6 @@ export function FinanceCollectionWorkspace() {
   const collectionClassOptions=collectionClassRows.map((row:any)=>({value:String(row._id),label:collectionClassNameCounts.get(String(row.name||""))!>1?`${row.name} · ${row.classCategoryName||String(row._id).slice(-4)}`:row.name}));
   const collectionSectionNameCounts=new Map<string,number>(); for(const row of eligibleSectionOptions) {const key=`${row.classId}:${row.name}`;collectionSectionNameCounts.set(key,(collectionSectionNameCounts.get(key)||0)+1);}
   const collectionSectionOptions=eligibleSectionOptions.map((row:any)=>{const klass=filterOptions.classes.find((item:any)=>String(item._id)===String(row.classId));const repeated=collectionSectionNameCounts.get(`${row.classId}:${row.name}`)!>1;const label=filterClass?row.name:`${klass?.name||"Class"} · ${row.name}`;return{value:String(row._id),label:repeated?`${label} · ${String(row._id).slice(-4)}`:label};});
-  const selectedCollectionTotals = collectionObligations.filter(row=>selectedObligationIds.includes(String(row._id))).reduce((totals,row)=>{
-    const id=String(row._id), outstanding=Number(row.payableAmountPKR||0), fine=Number(row.fineAdjustmentLimitPKR||0), principal=Math.max(0,Number(row.principalOutstandingPKR??(outstanding-fine))), waiver=Math.max(0,fine-Number(fineAdjustments[id]??fine)), discount=Math.min(principal,Math.max(0,Number(discountAdjustments[id]||0)));
-    const received=componentModeIds.includes(id)?Object.values(componentAmounts[id]||{}).reduce((sum,value)=>sum+Number(value||0),0):Math.max(0,Number(obligationAmounts[id]||0));
-    try { const allocation=calculateFeeAllocation({outstandingPKR:outstanding,outstandingPrincipalPKR:principal,outstandingFinePKR:fine,discountPKR:discount,fineWaiverPKR:waiver,receivedPKR:Math.min(received,Math.max(0,outstanding-discount-waiver))}); return {outstandingPKR:totals.outstandingPKR+outstanding,discountPKR:totals.discountPKR+discount,fineWaiverPKR:totals.fineWaiverPKR+waiver,collectiblePKR:totals.collectiblePKR+allocation.totalCollectiblePKR,receivedPKR:totals.receivedPKR+Math.min(received,allocation.totalCollectiblePKR),remainingPKR:totals.remainingPKR+Math.max(0,allocation.totalCollectiblePKR-received)}; } catch { return {...totals,outstandingPKR:totals.outstandingPKR+outstanding}; }
-  },{outstandingPKR:0,discountPKR:0,fineWaiverPKR:0,collectiblePKR:0,receivedPKR:0,remainingPKR:0});
   const controlClass =
     "h-10 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 font-sans text-sm text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none";
 

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { expenseReport } from "../services/expenseReport.service";
 import { saveExpenseAttachment, readExpenseAttachment, removeExpenseAttachment } from "../services/expenseAttachment.service";
 import { challanTemplateSchema } from "../../lib/challan-template";
+import { ExpenseListQuerySchema } from "../validators/domain.validator";
 
 const defaulterQuery = z.object({
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), branchId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
@@ -354,9 +355,24 @@ export class FinanceController {
       const schoolId = req.user?.schoolId;
       if (!schoolId) throw { statusCode: 400, message: "No tenant context." };
 
-      const category = req.query.category as string | undefined;
-      const expenses = await FinanceService.getExpenses(schoolId, category);
+      const input = ExpenseListQuerySchema.parse(req.query);
+      const categories = input.categories
+        ? input.categories.split(",").map((value) => value.trim()).filter(Boolean)
+        : undefined;
+      // Legacy array response when no pagination is requested keeps the original contract.
+      const expenses = await FinanceService.getExpenses(schoolId, { ...input, categories });
       return sendSuccess(res, expenses, "Expense log retrieved.");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getExpenseAudit(req: Request, res: Response, next: NextFunction) {
+    try {
+      const schoolId = req.user?.schoolId;
+      if (!schoolId) throw { statusCode: 400, message: "No tenant context." };
+      const result = await FinanceService.getExpenseAuditTrail(schoolId, req.params.expenseId as string);
+      return sendSuccess(res, result, "Expense correction history retrieved.");
     } catch (error) {
       next(error);
     }
