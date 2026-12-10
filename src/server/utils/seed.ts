@@ -20,8 +20,15 @@ import { PERMISSIONS, ROLE_PERMISSION_MAP } from "../constants/permissions.const
 import { SYSTEM_ROLES, UserType, UserStatus } from "../constants/roles.constant";
 import { SubscriptionStatus, SubscriptionPlan } from "../constants/subscription.constant";
 import { hashPassword } from "./password.util";
+import { env } from "../config/env";
+import { isLocalMongoUri } from "./localMongoUri";
 
 export const seedDatabase = async () => {
+  if (process.env.SEED_FORCE_REMOTE !== "1" && !isLocalMongoUri(env.MONGODB_URI) && env.NODE_ENV !== "production") {
+    throw new Error(
+      "Refusing to seed: MONGODB_URI is not localhost. Copy .env.development.example to .env.development or set SEED_FORCE_REMOTE=1 only for a deliberate production seed.",
+    );
+  }
   await connectDB();
   console.log("[Seeder] Starting database initialization...");
 

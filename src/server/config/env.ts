@@ -1,6 +1,11 @@
 import dotenv from "dotenv";
 import { z } from "zod";
 
+// Precedence: real process env > `.env.<NODE_ENV>` > `.env`.
+// The environment-specific file is loaded first so its isolated local
+// MONGODB_URI wins over `.env` (which may still hold a remote cluster URI),
+// while any value already exported by the shell still takes priority.
+dotenv.config({ path: `.env.${process.env.NODE_ENV || "development"}` });
 dotenv.config();
 
 const envSchema = z.object({

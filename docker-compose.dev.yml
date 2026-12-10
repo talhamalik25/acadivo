@@ -1,0 +1,12 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: acadivo-mongo-local
+    ports:
+      - "27018:27017"
+    volumes:
+      - acadivo-mongo-local:/data/db
+    command: ["mongod", "--bind_ip_all"]
+
+volumes:
+  acadivo-mongo-local:
