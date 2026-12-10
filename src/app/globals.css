@@ -155,6 +155,15 @@ html[data-screenshot-full="true"] #workspace-content { flex: none; overflow: vis
  body:has(#payroll-report) .portal-shell,body:has(#payroll-report) .portal-content {height:auto!important;overflow:visible!important;}
 }
 
+/* Receipt slip: keep every copy whole, never break a slip across pages, and
+   drop any on-screen chrome when printed directly. Thermal sizes are handled by
+   the print helper's injected @page rule. */
+@media print {
+  #receipt-slip, .receipt-slip { box-shadow: none !important; border: none !important; }
+  .receipt-slip .receipt-slip-copy { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .receipt-slip img { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+}
+
 /* Shared finance workspace system: preserve Acadivo red, neutral surfaces and navigation. */
 .finance-design-system {
   --finance-border: #e4e4e7;

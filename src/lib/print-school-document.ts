@@ -96,14 +96,25 @@ export async function printSchoolDocument(root?: Element | null) {
           `border-${side}:${computed.getPropertyValue("border-" + side + "-width")} ${computed.getPropertyValue("border-" + side + "-style")} ${computed.getPropertyValue("border-" + side + "-color")}!important`,
       )
       .join(";");
-    const size = ["A3", "A4", "A5", "Letter", "85.6mm 54mm"].includes(page)
+    const size = ["A3", "A4", "A5", "Letter", "85.6mm 54mm", "80mm auto", "58mm auto"].includes(page)
       ? page
       : "A4";
+    // Thermal receipt slips use a continuous mm roll with an explicit printable
+    // content width (80mm paper -> 72mm, 58mm paper -> 48mm). Constrain it so the
+    // slip never spills past the printable area and centers on the roll.
+    const thermalContentMm =
+      size === "80mm auto" ? 72 : size === "58mm auto" ? 48 : 0;
     // Zero physical page margins suppress Chromium's automatic date/title/URL
     // decorations. Preserve the school's spacing inside the document instead.
     // Other print engines may still require Headers and footers to be turned off.
     style.textContent = `@page{size:${size} ${size.includes("mm") ? "" : orientation === "landscape" ? "landscape" : "portrait"};margin:0}html,body{margin:0!important;height:auto!important;overflow:visible!important;background:white!important}body>.school-document,body>.school-document-bulk .school-document,body>.ledger-student-page>.school-document,body>#workforce-payslip,body>#payroll-report{position:static!important;width:100%!important;max-width:none!important;min-height:0!important;box-sizing:border-box!important;padding:${size.includes("mm") ? 0 : Math.max(0, Math.min(30, margin))}mm!important;box-shadow:none!important;break-inside:auto!important;page-break-inside:auto!important;${borders}}body>.school-document,body>.school-document *,body>.school-document-bulk,body>.school-document-bulk *,body>.ledger-student-page,body>.ledger-student-page *,body>#workforce-payslip,body>#workforce-payslip *,body>#payroll-report,body>#payroll-report *{visibility:visible!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}body>.school-document-bulk>.ledger-student-page{page-break-inside:auto!important}body [role=region],body .overflow-x-auto{overflow:visible!important}body .school-document table{min-width:0!important;width:100%!important}.school-document-bulk>.ledger-student-page{break-before:page;page-break-before:always;break-inside:auto!important;margin:0!important}.school-document-bulk>.ledger-student-page:first-child{break-before:auto;page-break-before:auto}.challan-student-group+.challan-student-group{break-before:page;page-break-before:always}.document-header,.sd-section h3,.document-total,.sd-portrait-row,tr{break-inside:avoid}thead{display:table-header-group}.no-print,[data-print-exclude]{display:none!important}`;
     target.head.appendChild(style);
+    if (thermalContentMm) {
+      // Keep each slip copy whole and centered within the printable roll width.
+      const thermal = document.createElement("style");
+      thermal.textContent = `body>.receipt-slip{width:${thermalContentMm}mm!important;max-width:${thermalContentMm}mm!important;padding:0!important;margin:0 auto!important;box-sizing:border-box!important}.receipt-slip .receipt-slip-copy{break-inside:avoid!important;page-break-inside:avoid!important}`;
+      target.head.appendChild(thermal);
+    }
     const timeout = (p: Promise<any>) =>
       Promise.race([
         p,
