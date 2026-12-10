@@ -842,131 +842,30 @@ export function FinanceCollectionWorkspace() {
         </div>
       </div>
 
-      {/* Collect Payment Modal */}
-      <Presence show={Boolean(selectedChallan)} kind="modal">
-        {selectedChallan && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl max-h-[92vh] max-w-5xl w-full overflow-y-auto p-5 shadow-xl space-y-4">
-              <div className="flex justify-between items-center border-b border-zinc-200 pb-3">
-                <h3 className="text-lg font-bold text-zinc-950">
-                  Collect Fee Payment
-                </h3>
-                <button
-                  onClick={() => setSelectedChallan(null)}
-                  className="text-zinc-400 hover:text-zinc-600"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="bg-zinc-50 border border-zinc-200 p-3 rounded-xl text-xs space-y-1">
-                <div>
-                  Student:{" "}
-                  <strong className="text-zinc-950">
-                    {selectedChallan.studentName}
-                  </strong>{" "}
-                  (Roll {selectedChallan.rollNo})
-                </div>
-                <div>
-                  Challan #:{" "}
-                  <span className="font-mono text-zinc-700">
-                    {selectedChallan.challanNo}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1">Outstanding obligations: <strong>{collectionObligations.length}</strong><span>Selected outstanding: <strong className="font-mono">PKR {formatPKR(selectedCollectionTotals.outstandingPKR)}</strong></span><span>Approved discounts: <strong className="font-mono">PKR {formatPKR(selectedCollectionTotals.discountPKR)}</strong></span><span>Fine waivers: <strong className="font-mono">PKR {formatPKR(selectedCollectionTotals.fineWaiverPKR)}</strong></span><span>Adjusted payable: <strong className="font-mono">PKR {formatPKR(selectedCollectionTotals.collectiblePKR)}</strong></span><span>Received: <strong className="font-mono text-red-600">PKR {formatPKR(selectedCollectionTotals.receivedPKR)}</strong></span><span>Pending after payment: <strong className="font-mono">PKR {formatPKR(selectedCollectionTotals.remainingPKR)}</strong></span></div>
-              </div>
-
-              <div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-                <div><label className="mb-1 block font-semibold text-zinc-700">Allocation mode</label><select value={allocationMode} onChange={event=>setAllocationMode(event.target.value as "MANUAL"|"OLDEST_FIRST")} className="w-full rounded-lg border bg-white p-2"><option value="MANUAL">Manual month-wise amounts</option><option value="OLDEST_FIRST">Auto allocate oldest first</option></select></div>
-                {allocationMode==="OLDEST_FIRST"&&<><div><label className="mb-1 block font-semibold text-zinc-700">Total received (PKR)</label><input type="number" min="0.01" step="0.01" value={autoReceivedAmount} onChange={event=>setAutoReceivedAmount(event.target.value)} className="w-full rounded-lg border bg-white p-2 text-right font-mono" /></div><button type="button" onClick={()=>{try{const selected=collectionObligations.filter(row=>selectedObligationIds.includes(String(row._id))).slice().sort((a,b)=>new Date(a.dueDate).getTime()-new Date(b.dueDate).getTime()).map(row=>{const id=String(row._id),fine=Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR??0),fineOriginal=Number(row.fineAdjustmentLimitPKR||0),discount=Number(discountAdjustments[id]||0);return{id,outstandingPKR:Number(row.payableAmountPKR||0),outstandingPrincipalPKR:Math.max(0,Number(row.payableAmountPKR||0)-fineOriginal),outstandingFinePKR:fineOriginal,discountPKR:discount,fineWaiverPKR:fineOriginal-fine};});const distributed=allocateOldestFirst(selected,Number(autoReceivedAmount||0));setObligationAmounts(current=>({...current,...Object.fromEntries(distributed.map(item=>[item.id,item.receivedPKR]))}));setComponentModeIds([]);setAllocationMode("MANUAL");}catch(error:any){setLoadError(error.message||"Unable to allocate payment.");}}} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">Apply allocation</button></>}
-              </div>
-
-              <div className="max-h-52 overflow-y-auto rounded-xl border border-zinc-200 divide-y divide-zinc-100">
-                {loadingObligations && <p className="p-3 text-sm text-zinc-500">Loading authorized outstanding fee records…</p>}
-                {!loadingObligations && !collectionObligations.length && <p className="p-3 text-sm text-zinc-500">No outstanding fee obligations were found for this student.</p>}
-                {collectionObligations.map((row:any) => { const id=String(row._id), checked=selectedObligationIds.includes(id); return <div key={id} className="flex items-center gap-3 p-3 text-xs">
-                  <input aria-label={`Select ${row.challanNumber}`} type="checkbox" checked={checked} onChange={event=>setSelectedObligationIds(current=>event.target.checked?[...current,id]:current.filter(value=>value!==id))} />
-                  <div className="min-w-0 flex-1"><p className="font-bold text-zinc-900">{feeMonthLabel(row.monthKey)} · {row.challanNumber}</p><p className="text-zinc-500">{row.status} · Remaining PKR {formatPKR(row.payableAmountPKR)} · {row.components?.map((item:any)=>item.label).join(", ")}</p>
-                    {checked&&Number(row.fineAdjustmentLimitPKR)>0&&<div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-amber-800">Late fine PKR {formatPKR(row.fineAdjustmentLimitPKR)} →</label><input aria-label={`Adjusted fine for ${row.challanNumber}`} disabled={!canAdjustFees} type="number" min="0" max={row.fineAdjustmentLimitPKR} step="0.01" value={fineAdjustments[id] ?? row.fineAdjustmentLimitPKR} onChange={event=>{const amount=Math.min(Number(row.fineAdjustmentLimitPKR),Math.max(0,Number(event.target.value)));const waived=Number(row.fineAdjustmentLimitPKR)-amount;setFineAdjustments(current=>({...current,[id]:amount}));setObligationAmounts(current=>({...current,[id]:Math.min(Number(current[id]||row.payableAmountPKR),Math.max(0,Number(row.payableAmountPKR)-waived-Number(discountAdjustments[id]||0)))}));}} className="w-24 rounded border p-1 text-right font-mono disabled:opacity-50" />{Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR)<Number(row.fineAdjustmentLimitPKR)&&<input aria-label={`Fine adjustment reason for ${row.challanNumber}`} required maxLength={500} value={fineReasons[id]||""} onChange={event=>setFineReasons(current=>({...current,[id]:event.target.value}))} placeholder="Reason required" className="min-w-36 rounded border p-1" />}{!canAdjustFees&&<small className="text-zinc-500">fees.update permission required to adjust</small>}</div>}
-                    {checked&&<div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-emerald-800">Discount PKR</label><input aria-label={`Discount for ${row.challanNumber}`} disabled={!canAdjustFees} type="number" min="0" max={Math.max(0,Number(row.principalOutstandingPKR||0))} step="0.01" value={discountAdjustments[id]||""} onChange={event=>{const discount=Math.min(Number(row.principalOutstandingPKR||0),Math.max(0,Number(event.target.value)));setDiscountAdjustments(current=>({...current,[id]:discount}));const fineWaiver=Number(row.fineAdjustmentLimitPKR||0)-Number(fineAdjustments[id]??row.fineAdjustmentLimitPKR??0);setObligationAmounts(current=>({...current,[id]:Math.min(Number(current[id]||row.payableAmountPKR),Math.max(0,Number(row.payableAmountPKR)-fineWaiver-discount))}));}} className="w-28 rounded border p-1 text-right font-mono disabled:opacity-50" />{Number(discountAdjustments[id]||0)>0&&<input aria-label={`Discount reason for ${row.challanNumber}`} required maxLength={500} value={discountReasons[id]||""} onChange={event=>setDiscountReasons(current=>({...current,[id]:event.target.value}))} placeholder="Discount reason required" className="min-w-40 rounded border p-1" />}{!canAdjustFees&&<small className="text-zinc-500">fees.update permission required to adjust</small>}</div>}
-                  </div>
-                  <div className="w-36 shrink-0 text-right">
-                    {checked&&row.componentAllocationAvailable!==false&&<button type="button" className="mb-1 text-[10px] font-semibold text-blue-700 underline" onClick={()=>setComponentModeIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id])}>{componentModeIds.includes(id)?"Use single amount":"Allocate by fee type"}</button>}{checked&&row.componentAllocationAvailable===false&&<p className="mb-1 text-[10px] text-zinc-500">Prior fee type split is unavailable</p>}
-                    {!componentModeIds.includes(id)?<input aria-label={`Payment for ${row.challanNumber}`} type="number" min="0" max={Math.max(0,Number(row.payableAmountPKR)-(Number(row.fineAdjustmentLimitPKR||0)-Number(fineAdjustments[id] ?? Number(row.fineAdjustmentLimitPKR||0)))-Number(discountAdjustments[id]||0))} step="0.01" disabled={!checked} value={obligationAmounts[id] ?? row.payableAmountPKR} onChange={event=>setObligationAmounts(current=>({...current,[id]:Number(event.target.value)}))} className="w-full rounded border p-2 text-right font-mono disabled:opacity-40" />:<div className="space-y-1 text-left">{(row.components||[]).map((component:any)=>{const value=Number(componentAmounts[id]?.[component.key]||0);const otherTotal=Object.entries(componentAmounts[id]||{}).filter(([key])=>key!==component.key).reduce((sum,entry)=>sum+Number(entry[1]||0),0);const fineLimit=Number(row.fineAdjustmentLimitPKR||0),fineAdjusted=Number(fineAdjustments[id]??fineLimit),adjustedBalance=Number(row.payableAmountPKR)-(fineLimit-fineAdjusted)-Number(discountAdjustments[id]||0);const componentAvailable=component.key==="lateFine"?Math.min(fineAdjusted,Number(component.availableAmountPKR??component.originalAmountPKR??0)):Number(component.availableAmountPKR??component.originalAmountPKR??0);const max=Math.max(0,Math.min(componentAvailable,adjustedBalance-otherTotal));return <label key={component.key} className="flex items-center justify-between gap-1"><span className="truncate text-[10px]">{component.label}</span><input aria-label={`${component.label} payment for ${row.challanNumber}`} type="number" min="0" max={max} step="0.01" value={value||""} onChange={event=>{const amount=Math.min(max,Math.max(0,Number(event.target.value)));setComponentAmounts(current=>({...current,[id]:{...(current[id]||{}),[component.key]:amount}}));}} className="w-20 rounded border p-1 text-right font-mono" /></label>})}<p className="text-right text-[10px] font-bold">PKR {formatPKR(Object.values(componentAmounts[id]||{}).reduce((sum,value)=>sum+Number(value||0),0))}</p></div>}
-                  </div>
-                </div>; })}
-              </div>
-
-              <form
-                onSubmit={handleCollectSubmit}
-                className="space-y-4 text-xs"
-              >
-                <div>
-                  <label className="block font-bold text-zinc-700 uppercase mb-1">Payment Date</label>
-                  <input type="date" required value={paymentDate} max={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date())} onChange={e => setPaymentDate(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" />
-                </div>
-                <div>
-                  <label className="block font-bold text-zinc-700 uppercase mb-1">
-                    Payment Method
-                  </label>
-                  <select
-                    value={payMethod}
-                    onChange={(e: any) => setPayMethod(e.target.value)}
-                    className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50 focus:outline-none font-bold text-zinc-900"
-                  >
-                    <option value="Cash">Cash Counter Collection</option>
-                    <option value="Bank Transfer">Bank Online Transfer</option>
-                    <option value="Online">Credit/Debit Card Online</option>
-                    <option value="Cheque">Bank Cheque / Pay Order</option>
-                    <option value="Other">Other Gateway</option>
-                  </select>
-                </div>
-
-                {payMethod !== "Cash" && <div><label className="block font-bold text-zinc-700 uppercase mb-1">Payment Reference (optional)</label><input maxLength={160} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" placeholder="Bank / cheque / transaction reference" /></div>}
-                <div><label className="block font-bold text-zinc-700 uppercase mb-1">Remarks (optional)</label><textarea maxLength={500} value={paymentRemarks} onChange={e=>setPaymentRemarks(e.target.value)} className="w-full border border-zinc-300 rounded-lg p-2.5 bg-zinc-50" rows={2} /></div>
-
-                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-                  <label className="flex items-center gap-2 font-bold text-zinc-800">
-                    <input
-                      type="checkbox"
-                      checked={slipSettings?.behavior === "ALWAYS" ? true : slipSettings?.behavior === "NEVER" ? false : printSlip}
-                      disabled={Boolean(slipSettings && slipSettings.behavior !== "ASK")}
-                      onChange={(e) => setPrintSlip(e.target.checked)}
-                      className="h-4 w-4 accent-school-primary disabled:opacity-60"
-                    />
-                    Print receipt slip
-                  </label>
-                  <p className="mt-1 text-[11px] text-zinc-500">
-                    {slipSettings?.behavior === "ALWAYS"
-                      ? "This school always prints a slip after payment. Change this in Finance settings."
-                      : slipSettings?.behavior === "NEVER"
-                        ? "This school records receipts without printing slips. Change this in Finance settings."
-                        : "The receipt is always recorded for accounting. Untick to skip printing this slip; you can reprint later from the Receipts page."}
-                  </p>
-                </div>
+      {selectedChallan && (
+        <PaymentDialog
+          challan={{
+            id: selectedChallan.id,
+            studentId: selectedChallan.studentId,
+            studentName: selectedChallan.studentName,
+            rollNo: selectedChallan.rollNo,
+            className: selectedChallan.className,
+            sectionName: selectedChallan.sectionName,
+            fatherName: selectedChallan.fatherName,
+            admissionNo: selectedChallan.admissionNo,
+            challanNo: selectedChallan.challanNo,
+            monthKey: selectedChallan.monthKey,
+          }}
+          canAdjustFees={canAdjustFees}
+          slipSettings={slipSettings}
+          defaultMonthKey={filterMonth}
+          onClose={() => setSelectedChallan(null)}
+          onCollected={handleCollected}
+        />
+      )}
 
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedChallan(null)}
-                    className="px-4 py-2 font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting || loadingObligations || !selectedObligationIds.length || collectionObligations.length===0}
-                    className="px-4 py-2 font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors shadow-xs"
-                  >
-                    {submitting ? "Processing..." : "Confirm & Collect Payment"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-      </Presence>
+
       {receipt && <FinancialDocumentPreview challan={receipt.challanId} payment={receipt} onClose={() => setReceipt(null)} />}
       {successReceipt && (
         <ReceiptSlipDialog
