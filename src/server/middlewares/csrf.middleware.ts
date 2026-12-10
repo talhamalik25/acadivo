@@ -12,6 +12,9 @@ const EXEMPT_PATHS = new Set([
   "/api/public/register-school",
 ]);
 
+// Double-submit: the cookie is sent automatically to the API host. Clients on a
+// different subdomain cannot read it via document.cookie; they must use the
+// csrfToken from login/refresh or GET /api/auth/csrf and send X-CSRF-Token.
 export const csrfCookieOptions = (req: Request) => {
   const proto = (req.get("x-forwarded-proto") || "").split(",")[0].trim().toLowerCase();
   const isHttps = req.secure || proto === "https" || (env.NODE_ENV === "production" && !/^http:\/\//i.test(env.FRONTEND_URL));

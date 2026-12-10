@@ -8,9 +8,14 @@ import { randomBytes } from "node:crypto";
 
 const DEFAULT_REFRESH_COOKIE_MS = 365 * 24 * 60 * 60 * 1000;
 
-const setCsrfCookie = (req: Request, res: Response) => {
-  const token = randomBytes(32).toString("base64url");
-  res.cookie("acadivoCsrf", token, csrfCookieOptions(req));
+const issueCsrfToken = (req: Request, res: Response, reuseExisting = false) => {
+  const existing = req.cookies?.acadivoCsrf;
+  const token =
+    reuseExisting && typeof existing === "string" && existing.length >= 16
+      ? existing
+      : randomBytes(32).toString("base64url");
+  if (token !== existing) res.cookie("acadivoCsrf", token, csrfCookieOptions(req));
+  return token;
 };
 
 const requestHostname = (value: string | undefined): string | null => {
@@ -58,9 +63,9 @@ export class AuthController {
 
       // Set httpOnly refresh cookie
       res.cookie("refreshToken", result.refreshToken, refreshCookieOptions(req));
-      setCsrfCookie(req, res);
+      const csrfToken = issueCsrfToken(req, res);
       const { refreshToken: _refreshToken, ...publicResult } = result;
-      return sendSuccess(res, publicResult, "Login successful.");
+      return sendSuccess(res, { ...publicResult, csrfToken }, "Login successful.");
     } catch (error) {
       next(error);
     }
@@ -76,9 +81,9 @@ export class AuthController {
       const result = await AuthService.refreshToken(token);
 
       res.cookie("refreshToken", result.refreshToken, refreshCookieOptions(req));
-      if (!req.cookies?.acadivoCsrf) setCsrfCookie(req, res);
+      const csrfToken = issueCsrfToken(req, res, true);
       const { refreshToken: _refreshToken, ...publicResult } = result;
-      return sendSuccess(res, publicResult, "Token refreshed successfully.");
+      return sendSuccess(res, { ...publicResult, csrfToken }, "Token refreshed successfully.");
     } catch (error) {
       next(error);
     }
@@ -113,6 +118,11 @@ export class AuthController {
     } catch (error) {
       next(error);
     }
+  }
+
+  static csrfToken(req: Request, res: Response) {
+    const csrfToken = issueCsrfToken(req, res, true);
+    return sendSuccess(res, { csrfToken }, "CSRF token issued.");
   }
 
   static async getMe(req: Request, res: Response, next: NextFunction) {

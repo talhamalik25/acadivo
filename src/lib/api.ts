@@ -1,9 +1,25 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
-function csrfToken(): string | null {
-  if (typeof document === "undefined") return null;
-  const entry = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("acadivoCsrf="));
-  return entry ? decodeURIComponent(entry.slice("acadivoCsrf=".length)) : null;
+// CSRF is a double-submit cookie on the API host plus a token in JSON.
+// The frontend cannot read an API-host cookie when it lives on another
+// subdomain (app.example.com vs api.example.com), so the token is kept in
+// memory from login/refresh/GET /auth/csrf — never from document.cookie.
+let memoryCsrfToken: string | null = null;
+function rememberCsrf(data: any) {
+  const token = data?.data?.csrfToken;
+  if (typeof token === "string" && token) memoryCsrfToken = token;
+}
+async function ensureCsrfToken(): Promise<string | null> {
+  if (memoryCsrfToken) return memoryCsrfToken;
+  if (typeof fetch !== "function") return null;
+  try {
+    const response = await fetch(`${API_BASE}/auth/csrf`, { credentials: "include" });
+    const data = await response.json().catch(() => ({}));
+    rememberCsrf(data);
+  } catch {
+    /* refresh/login still proceed; the server rejects a missing header */
+  }
+  return memoryCsrfToken;
 }
 
 function accessTokenNeedsRefresh(token: string | null): boolean {
@@ -42,10 +58,18 @@ async function refreshAccessToken(failedToken: string | null): Promise<string> {
   const refresh = async () => {
     const current = memoryAccessToken;
     if (current && current !== failedToken && !accessTokenNeedsRefresh(current)) return current;
-    const postRefresh = (body: string) =>
-      fetch(`${API_BASE}/auth/refresh-token`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(csrfToken() ? { "X-CSRF-Token": csrfToken()! } : {}) }, body,
+    const postRefresh = async (body: string) => {
+      const csrf = await ensureCsrfToken();
+      return fetch(`${API_BASE}/auth/refresh-token`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+        },
+        body,
       });
+    };
     let response: Response;
     try {
       response = await postRefresh("{}");
@@ -56,6 +80,7 @@ async function refreshAccessToken(failedToken: string | null): Promise<string> {
       );
     }
     const data = await response.json().catch(() => ({}));
+    rememberCsrf(data);
     if (!response.ok || !data.data?.accessToken) {
       const authFailure = response.status === 400 || response.status === 401 || response.status === 403 || (response.ok && !data.data?.accessToken);
       if (authFailure) setMemoryAccessToken(null);
@@ -171,8 +196,12 @@ async function requestJson(
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
-  if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
-    const csrf = csrfToken();
+  if (
+    !['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase()) &&
+    !endpoint.startsWith("/auth/login") &&
+    !endpoint.startsWith("/public/")
+  ) {
+    const csrf = await ensureCsrfToken();
     if (csrf) headers["X-CSRF-Token"] = csrf;
   }
 
@@ -240,6 +269,7 @@ async function requestJson(
       message: "The server returned an unreadable response. Please try again.",
     };
   }
+  rememberCsrf(data);
 
   if (!response.ok) {
     const rawMessage =
@@ -315,6 +345,7 @@ export const authApi = {
     if (data.data?.accessToken && typeof window !== "undefined") {
       sessionStorage.removeItem("acadivo:branch");
       setMemoryAccessToken(data.data.accessToken);
+      rememberCsrf(data);
     }
     return data;
   },
@@ -332,12 +363,16 @@ export const authApi = {
       await apiFetch("/auth/logout", { method: "POST" });
     } finally {
       setMemoryAccessToken(null);
+      memoryCsrfToken = null;
     }
   },
 };
 
 export async function privateFile(endpoint: string, options: RequestInit = {}) {
   let tokenUsed = memoryAccessToken;
+  if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
+    await ensureCsrfToken();
+  }
   const make = () => {
     const headers = new Headers(options.headers);
     if (typeof options.body === "string" && !headers.has("Content-Type"))
@@ -348,7 +383,7 @@ export async function privateFile(endpoint: string, options: RequestInit = {}) {
       `Bearer ${tokenUsed || ""}`,
     );
     if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
-      const csrf = csrfToken();
+      const csrf = memoryCsrfToken;
       if (csrf) headers.set("X-CSRF-Token", csrf);
     }
     const branch = sessionStorage.getItem("acadivo:branch");

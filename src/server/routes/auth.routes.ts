@@ -20,6 +20,7 @@ const recoveryLimiter = rateLimit({windowMs:15*60*1000,max:5,standardHeaders:tru
 
 
 router.post("/login", validate(LoginSchema), AuthController.login);
+router.get("/csrf", AuthController.csrfToken);
 router.post("/refresh-token", rateLimit({windowMs:15*60*1000,max:60,keyGenerator:req=>{const token=req.body?.refreshToken||req.cookies?.refreshToken;return typeof token==="string"?createHash("sha256").update(token).digest("hex"):req.ip||"unknown";},standardHeaders:true,legacyHeaders:false}), validate(RefreshTokenSchema), AuthController.refreshToken);
 router.post("/logout", authenticate, AuthController.logout);
 router.post("/forgot-password", recoveryLimiter, validate(ForgotPasswordSchema), AuthController.forgotPassword);
