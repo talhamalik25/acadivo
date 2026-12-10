@@ -19,6 +19,7 @@
 
 # production
 /build
+/dist
 
 # misc
 .DS_Store
@@ -50,11 +51,16 @@ next-env.d.ts
 
 # Documented configuration templates contain no credentials
 !.env.example
+!.env.test
+!.env.development.example
 
 # All disposable Next verification builds
 /.next-*/
 
 /connectors/attendance/data/
+
+# Local isolated MongoDB data directory (dev/test reproduction only)
+/.mongo-data/
 
 .next-parent-check/
 
