@@ -864,8 +864,6 @@ export function FinanceCollectionWorkspace() {
         />
       )}
 
-
-
       {receipt && <FinancialDocumentPreview challan={receipt.challanId} payment={receipt} onClose={() => setReceipt(null)} />}
       {successReceipt && (
         <ReceiptSlipDialog
