@@ -1,5 +1,5 @@
 import { studentFeeAssignment, feeStructureEligible } from "../../lib/student-fee-assignment";
-import { defaultChallanTemplate, defaultReceiptSettings, getFreeChallanLabel, normalizeStoredChallanTemplate } from "../../lib/challan-template";
+import { defaultChallanTemplate, defaultReceiptSettings, defaultReceiptSlipSettings, getFreeChallanLabel, normalizeStoredChallanTemplate, receiptSlipSettingsSchema } from "../../lib/challan-template";
 import { FeeCalculationService } from "./feeCalculation.service";
 import { ChallanPdfService } from "./challanPdf.service";
 import {notifyFeeEvent} from "./financeReminder.service";
@@ -24,11 +24,17 @@ import {
 } from "../models/fee.model";
 import { Student } from "../models/student.model";
 import { AuditLog } from "../models/auditLog.model";
+import { ReceiptSlipAudit } from "../models/receiptSlipAudit.model";
 import { ClassModel, SectionModel } from "../models/classSection.model";
 import { AcademicSession } from "../models/academicSession.model";
 import { Branch } from "../models/branch.model";
 
 const lateModels = new Set(["DISABLED", "ONE_TIME", "STAGES", "RECURRING"]);
+/** Resolves stored receipt-slip settings, falling back to defaults for older schools. */
+function receiptSlipSettingsFromProfile(profile: any) {
+  const parsed = receiptSlipSettingsSchema.safeParse(profile?.documentSettings?.receiptSlipSettings);
+  return parsed.success ? parsed.data : defaultReceiptSlipSettings();
+}
 function dueDateForFeeMonth(month: string, configuredDay: any, structureTitle: string, studentName: string) {
   const day = configuredDay === undefined || configuredDay === null ? 10 : Number(configuredDay);
   if (!Number.isInteger(day) || day < 1 || day > 31)
@@ -652,7 +658,7 @@ export class FinanceService {
       .sort({ paidAt: -1, createdAt: -1, _id: -1 })
       .populate(
         "studentId",
-        "name parentInfo rollNumber admissionNumber className sectionName",
+        "name parentInfo rollNumber admissionNumber className sectionName photoUrl",
       )
       .populate("challanId")
       .lean();
@@ -662,9 +668,9 @@ export class FinanceService {
         message: "No payment receipt exists for this challan.",
       };
     const consolidated = await FinanceService.consolidateCollectionReceipt(schoolId, payment as any);
-    if (consolidated) return consolidated;
     const profile = await SchoolService.getSchoolProfile(schoolId);
-    return {
+    const slipPrintCount = await ReceiptSlipAudit.countDocuments({ schoolId, receiptId: (payment as any)._id });
+    const base = consolidated || {
       ...payment,
       challanId: (payment as any).documentSnapshot?.challan || (payment as any).challanId,
       documentSnapshot: (payment as any).documentSnapshot || {
@@ -679,22 +685,23 @@ export class FinanceService {
         legacy: true,
       },
     };
+    return { ...base, receiptSlipSettings: receiptSlipSettingsFromProfile(profile), slipPrintCount };
   }
 
   static async getReceiptById(schoolId: string, paymentId: string) {
     const payment = await FeePayment.findOne({ _id: paymentId, schoolId })
       .populate(
         "studentId",
-        "name parentInfo rollNumber admissionNumber className sectionName",
+        "name parentInfo rollNumber admissionNumber className sectionName photoUrl",
       )
       .populate("challanId")
       .lean();
     if (!payment)
       throw { statusCode: 404, message: "Payment receipt not found." };
     const consolidated = await FinanceService.consolidateCollectionReceipt(schoolId, payment as any);
-    if (consolidated) return consolidated;
     const profile = await SchoolService.getSchoolProfile(schoolId);
-    return {
+    const slipPrintCount = await ReceiptSlipAudit.countDocuments({ schoolId, receiptId: (payment as any)._id });
+    const base = consolidated || {
       ...payment,
       challanId: (payment as any).documentSnapshot?.challan || (payment as any).challanId,
       documentSnapshot: (payment as any).documentSnapshot || {
@@ -709,6 +716,43 @@ export class FinanceService {
         legacy: true,
       },
     };
+    return { ...base, receiptSlipSettings: receiptSlipSettingsFromProfile(profile), slipPrintCount };
+  }
+
+  /**
+   * Records a receipt-slip print/reprint and returns whether this was a reprint.
+   * Never touches the payment or its receipt number; audit only.
+   */
+  static async recordReceiptSlipPrint(
+    schoolId: string,
+    paymentId: string,
+    size: "80MM" | "58MM" | "A5" | "A4",
+    actor: { userId: string; name?: string },
+  ) {
+    const payment: any = await FeePayment.findOne({ _id: paymentId, schoolId })
+      .select("_id receiptNumber collectionReceiptNumber challanId")
+      .lean();
+    if (!payment) throw { statusCode: 404, message: "Payment receipt not found." };
+    const priorCount = await ReceiptSlipAudit.countDocuments({ schoolId, receiptId: payment._id });
+    const isDuplicate = priorCount > 0;
+    const receiptNumber = payment.collectionReceiptNumber || payment.receiptNumber;
+    const audit = await ReceiptSlipAudit.create({
+      schoolId,
+      receiptId: payment._id,
+      receiptNumber,
+      challanId: payment.challanId,
+      userId: actor.userId,
+      userName: actor.name,
+      size,
+      isDuplicate,
+    });
+    await AuditLog.create({
+      schoolId,
+      action: "FEE_RECEIPT_SLIP_PRINTED",
+      performedByName: actor.name,
+      details: `${isDuplicate ? "Re-printed" : "Printed"} receipt slip ${receiptNumber} (${size}).`,
+    });
+    return { isDuplicate, printCount: priorCount + 1, size, receiptNumber, auditId: String(audit._id) };
   }
 
   private static async consolidateCollectionReceipt(schoolId: string, payment: any) {

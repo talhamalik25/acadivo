@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { defaultChallanTemplate, normalizeStoredChallanTemplate } from "../../lib/challan-template";
 import { defaultReceiptSettings } from "../../lib/challan-template";
+import { defaultReceiptSlipSettings, receiptSlipSettingsSchema } from "../../lib/challan-template";
 import { AuditLog } from "../models/auditLog.model";
 import { randomUUID, createHash } from "crypto";
 import { School } from "../models/school.model";
@@ -83,6 +84,12 @@ export async function documentSettings(schoolId: string) {
     challanTemplate: normalizeStoredChallanTemplate(school.documentSettings?.challanTemplate || defaultChallanTemplate()),
     paymentInstructions: school.bankDetails?.instructions || "",
     receiptSettings: school.documentSettings?.receiptSettings || defaultReceiptSettings(),
+    // Receipt slip (thermal) settings. Missing/invalid stored values fall back to
+    // defaults so existing schools keep working with no migration.
+    receiptSlipSettings: (() => {
+      const parsed = receiptSlipSettingsSchema.safeParse(school.documentSettings?.receiptSlipSettings);
+      return parsed.success ? parsed.data : defaultReceiptSlipSettings();
+    })(),
     completedAt: school.documentSetupCompletedAt,
     branding: school.documentSettings?.branding || {},
     templates: Object.fromEntries(

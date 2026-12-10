@@ -42,6 +42,17 @@ export const financeApi = {
     }),
   getReceiptById: (id: string) => apiFetch(`/finance/payments/${encodeURIComponent(id)}/receipt`),
   getReceipt: (challanId: string) => apiFetch(`/finance/receipts/${encodeURIComponent(challanId)}`),
+  recordReceiptSlipPrint: (paymentId: string, size: string) =>
+    apiFetch(`/finance/payments/${encodeURIComponent(paymentId)}/reprint-slip`, {
+      method: "POST",
+      body: JSON.stringify({ size }),
+    }),
+  getReceiptSlipSettings: () => apiFetch("/school-documents/receipt-slip-settings"),
+  updateReceiptSlipSettings: (data: { revision: number; settings: any }) =>
+    apiFetch("/school-documents/receipt-slip-settings", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
   collectPayment: (paymentData: any) =>
     apiFetch("/finance/collect-payment", {
       method: "POST",

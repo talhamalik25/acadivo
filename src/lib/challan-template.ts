@@ -90,6 +90,75 @@ export const receiptSettingsSchema = z.object({
 });
 export type ReceiptSettings = z.infer<typeof receiptSettingsSchema>;
 export const defaultReceiptSettings = (): ReceiptSettings => receiptSettingsSchema.parse({});
+
+/**
+ * Receipt slip ("thermal slip") settings. This is separate from `receiptSettings`,
+ * which controls the A4/A5 PDF-style receipt copies. Slip settings only decide
+ * whether a printable slip is produced and how it looks; they never change how a
+ * payment or its receipt number is recorded.
+ */
+export const RECEIPT_SLIP_BEHAVIORS = ["ASK", "ALWAYS", "NEVER"] as const;
+export type ReceiptSlipBehavior = (typeof RECEIPT_SLIP_BEHAVIORS)[number];
+export const RECEIPT_SLIP_SIZES = ["80MM", "58MM", "A5", "A4"] as const;
+export type ReceiptSlipSize = (typeof RECEIPT_SLIP_SIZES)[number];
+export const RECEIPT_SLIP_LANGUAGES = ["EN", "UR", "BILINGUAL"] as const;
+export type ReceiptSlipLanguage = (typeof RECEIPT_SLIP_LANGUAGES)[number];
+
+export const receiptSlipSettingsSchema = z
+  .object({
+    behavior: z.enum(["ASK", "ALWAYS", "NEVER"]).default("ASK"),
+    slipSize: z.enum(["80MM", "58MM", "A5", "A4"]).default("80MM"),
+    copies: z.union([z.literal(1), z.literal(2)]).default(1),
+    language: z.enum(["EN", "UR", "BILINGUAL"]).default("EN"),
+    showLogo: z.boolean().default(true),
+    showAddress: z.boolean().default(true),
+    showStudentPhoto: z.boolean().default(false),
+    showGuardian: z.boolean().default(true),
+    showClassSectionRoll: z.boolean().default(true),
+    showFeeItems: z.boolean().default(true),
+    showPreviousBalance: z.boolean().default(true),
+    showRemainingBalance: z.boolean().default(true),
+    showPaymentMethod: z.boolean().default(true),
+    showCollector: z.boolean().default(true),
+    showQrCode: z.boolean().default(false),
+    showSignatureLine: z.boolean().default(false),
+    footerText: z
+      .string()
+      .trim()
+      .max(300)
+      .default("Fee once paid is non-refundable."),
+  })
+  .strict();
+export type ReceiptSlipSettings = z.infer<typeof receiptSlipSettingsSchema>;
+export const defaultReceiptSlipSettings = (): ReceiptSlipSettings =>
+  receiptSlipSettingsSchema.parse({});
+
+/**
+ * Resolves whether a printable slip should be produced for a payment.
+ * ALWAYS/NEVER are school-wide locks; ASK honours the per-payment toggle.
+ */
+export function shouldPrintReceiptSlip(
+  behavior: ReceiptSlipBehavior,
+  override?: boolean,
+): boolean {
+  if (behavior === "ALWAYS") return true;
+  if (behavior === "NEVER") return false;
+  return override === true;
+}
+
+/** Printable content width in millimetres for a slip size (thermal margins excluded). */
+export function receiptSlipContentWidthMm(size: ReceiptSlipSize): number {
+  if (size === "80MM") return 72;
+  if (size === "58MM") return 48;
+  return 0;
+}
+
+/** CSS `@page` size value for the given slip size. Thermal uses continuous roll height. */
+export function receiptSlipPageRule(size: ReceiptSlipSize): string {
+  if (size === "80MM") return "80mm auto";
+  if (size === "58MM") return "58mm auto";
+  return size;
+}
 export function getFreeChallanLabel(challan: any): string | null {
   const breakdown = challan?.feeBreakdown || {};
   const total = Number(challan?.totalAmountPKR ?? 0);

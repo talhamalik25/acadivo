@@ -561,6 +561,31 @@ router.get(
   },
 );
 
+// Records a receipt-slip print/reprint and reports whether it is a DUPLICATE.
+// The payment and receipt number are never modified; this is audit-only.
+router.post(
+  "/payments/:id/reprint-slip",
+  requireUserType(...allowedRoles),
+  requirePermission("fees.view"),
+  async (req, res, next) => {
+    try {
+      const input = z.object({ size: z.enum(["80MM", "58MM", "A5", "A4"]) }).strict().parse(req.body || {});
+      return sendSuccess(
+        res,
+        await FinanceService.recordReceiptSlipPrint(
+          req.user!.schoolId!,
+          objectId.parse(req.params.id),
+          input.size,
+          { userId: String(req.user!.userId), name: req.user!.email },
+        ),
+        "Receipt slip print recorded.",
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 // Payments & Receipts
 router.post(
   "/collect-payment",

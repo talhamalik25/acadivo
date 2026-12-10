@@ -1,5 +1,5 @@
 import {studentLookup} from "../services/studentLookup.service";
-import { challanTemplateSchema, defaultReceiptSettings, receiptSettingsSchema } from "../../lib/challan-template";
+import { challanTemplateSchema, defaultReceiptSettings, receiptSettingsSchema, receiptSlipSettingsSchema } from "../../lib/challan-template";
 import { marksheetPrintSettingsSchema } from "../../lib/marksheet-print-settings";
 import { readMarksheetPrintSettings } from "../services/marksheetPrintSettings.service";
 import { preprintedMarksheetPdf, sampleMarksheet } from "../services/preprintedMarksheetPdf.service";
@@ -190,6 +190,35 @@ router.put("/fee-settings", requireExactUserType(...feeSettingsRoles), requirePe
     } finally { await session.endSession(); }
     const saved = await documentSettings(req.user!.schoolId!);
     return sendSuccess(res, { revision: saved.revision, challanTemplate: saved.challanTemplate, receiptSettings: saved.receiptSettings, paymentInstructions: saved.paymentInstructions }, "School document templates saved.");
+  } catch (error) { next(error); }
+});
+// Receipt & slip settings (thermal slip options). School-wide, tenant-scoped and
+// revision-guarded. These only control whether/how a printable slip is produced;
+// they never change how a payment or its receipt number is stored.
+router.get("/receipt-slip-settings", requireExactUserType(...feeSettingsRoles), requirePermission("fees.view"), async (req, res, next) => {
+  try {
+    const settings = await documentSettings(req.user!.schoolId!);
+    return sendSuccess(res, { revision: settings.revision, settings: settings.receiptSlipSettings });
+  } catch (error) { next(error); }
+});
+router.put("/receipt-slip-settings", requireExactUserType(...feeSettingsRoles), requirePermission("fees.update"), async (req, res, next) => {
+  try {
+    const input = z.object({ revision: z.number().int().nonnegative(), settings: receiptSlipSettingsSchema }).strict().parse(req.body);
+    if (!req.user!.isOrganizationOwner && req.user!.branchId !== req.user!.schoolId) throw { statusCode: 403, message: "Only the school administrator or main finance account can update school-wide Receipt slip settings." };
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const updated = await School.findOneAndUpdate(
+          { _id: req.user!.schoolId, $or: [{ documentSettingsRevision: input.revision }, ...(input.revision === 0 ? [{ documentSettingsRevision: { $exists: false } }] : [])] },
+          { $set: { "documentSettings.receiptSlipSettings": input.settings }, $inc: { documentSettingsRevision: 1 } },
+          { new: true, session },
+        );
+        if (!updated) throw { statusCode: 409, message: "Receipt slip settings changed in another session. Reload before saving." };
+        await AuditLog.create([{ schoolId: req.user!.schoolId, organizationId: req.user!.schoolId, branchId: req.user!.schoolId, actorUserId: req.user!.userId, actorEmail: req.user!.email, actorRole: req.user!.userType, action: "RECEIPT_SLIP_SETTINGS_UPDATED", resource: "School", entityId: req.user!.schoolId, details: `Receipt slip behavior: ${input.settings.behavior}, size: ${input.settings.slipSize}, copies: ${input.settings.copies}, language: ${input.settings.language}.` }], { session });
+      });
+    } finally { await session.endSession(); }
+    const saved = await documentSettings(req.user!.schoolId!);
+    return sendSuccess(res, { revision: saved.revision, settings: saved.receiptSlipSettings }, "Receipt slip settings saved.");
   } catch (error) { next(error); }
 });
 router.post("/challan-preview", requireExactUserType(...feeSettingsRoles), requirePermission("fees.view"), async (req, res, next) => {
