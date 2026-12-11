@@ -17,6 +17,7 @@
     "test:auth": "tsx --test tests/localMongoUri.test.ts tests/authSession.integration.test.ts",
     "lint": "next lint",
     "seed": "tsx src/server/utils/seed.ts",
+    "setup-prod": "tsx scripts/setup-prod.ts",
     "seed:repro": "tsx src/server/utils/seed-repro.ts",
     "backend": "tsx src/server/index.ts",
     "backend:node": "node scripts/run-backend.cjs",
