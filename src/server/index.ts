@@ -71,6 +71,7 @@ const startServer = async () => {
       console.log(`=======================================================`);
       console.log(`🚀 Acadivo SaaS Backend API Server Running`);
       console.log(`🌐 Port: ${PORT}`);
+      console.log(`🗄️  Database: Connected`);
       console.log(`⚡ Environment: ${env.NODE_ENV}`);
       console.log(`🔗 API Base: http://localhost:${PORT}/api`);
       console.log(`=======================================================`);

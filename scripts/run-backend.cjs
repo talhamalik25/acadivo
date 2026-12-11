@@ -13,11 +13,21 @@ const root = path.join(__dirname, "..");
 
 function run(command, args, { capture = false } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
+    const isWin = process.platform === "win32";
+    const resolvedCmd =
+      command === "node"
+        ? process.execPath
+        : isWin && command === "pnpm"
+          ? "cmd.exe"
+          : command;
+    const resolvedArgs =
+      isWin && command === "pnpm" ? ["/d", "/s", "/c", "pnpm", ...args] : args;
+
+    const child = spawn(resolvedCmd, resolvedArgs, {
       cwd: root,
       stdio: capture ? ["inherit", "pipe", "pipe"] : "inherit",
       env: process.env,
-      shell: true,
+      shell: false,
     });
     let output = "";
     if (capture) {

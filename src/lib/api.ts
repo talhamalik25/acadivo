@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 // CSRF is a double-submit cookie on the API host plus a token in JSON.
 // The frontend cannot read an API-host cookie when it lives on another
@@ -229,7 +229,7 @@ async function requestJson(
       new Error(
         "Cannot connect to the school service. Please check your connection and try again.",
       ),
-      { status: 0 },
+      { status: 0, url: `${API_BASE}${endpoint}` },
     );
   }
 

@@ -7,6 +7,7 @@ import { AlertCircle, ShieldCheck, Lock, User, Building2, ArrowRight, Eye, EyeOf
 import PublicLogo from "@/components/PublicLogo";
 import {ProductFrame} from "@/components/Marketing";
 import { useAuth } from "@/lib/auth-context";
+import { API_BASE } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -86,7 +87,9 @@ export default function LoginPage() {
       } else if (status === 429) {
         friendly = "Too many attempts. Please wait a few minutes and try again.";
       } else if (status === 0 || status >= 500 || /Cannot connect to the school service|Failed to fetch|NetworkError/i.test(rawMessage)) {
-        friendly = "We couldn't reach the server. Please check your internet connection and try again.";
+        const triedUrl = typeof err?.url === "string" ? err.url : `${API_BASE}/auth/login`;
+        const devHint = process.env.NODE_ENV === "development" ? ` (Dev hint: tried ${triedUrl})` : "";
+        friendly = `We couldn't reach the server. Please check your internet connection and try again.${devHint}`;
       }
       setFeedbackIsError(true);
       setLoginMessage(friendly);

@@ -10,6 +10,7 @@ import organizationRoutes from "./organization.routes";
 import parentRoutes from "./parent.routes";
 import noticeRoutes from "./notice.routes";
 import { Router } from "express";
+import { PublicController } from "../controllers/public.controller";
 import workspaceRoutes from "./workspace.routes";
 import authRoutes from "./auth.routes";
 import publicRoutes from "./public.routes";
@@ -27,6 +28,7 @@ import staffCertificateRoutes from "./staffCertificate.routes";
 import universalImportRoutes from "./universalImport.routes";
 
 const router = Router();
+router.get("/health", PublicController.healthCheck);
 router.use("/universal-import", universalImportRoutes);
 router.use("/aie-bridge", aieBridgeRoutes);
 router.use("/workspace/aie", aieProxyRoutes);
