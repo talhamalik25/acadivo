@@ -62,6 +62,7 @@ next-env.d.ts
 # Local isolated MongoDB data directory (dev/test reproduction only)
 /.mongo-data/
 /.mongo-data-local/
+/.mongo-data-local.*/
 /.mongo-binaries/
 
 .next-parent-check/
