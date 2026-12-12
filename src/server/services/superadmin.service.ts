@@ -5,6 +5,7 @@ import { PLAN_FEATURE_LABELS, PLAN_FEATURES } from "../../lib/plan-features";
 import mongoose from "mongoose";
 import { platformAnalytics } from "./platformAnalytics.service";
 import { School } from "../models/school.model";
+import { Role } from "../models/role.model";
 import { Student } from "../models/student.model";
 import { User } from "../models/user.model";
 import { Subscription } from "../models/subscription.model";
@@ -16,6 +17,39 @@ import { SubscriptionStatus, SubscriptionPlan, PLAN_PRICING_PKR, STANDARD_TRIAL_
 import { hashPassword } from "../utils/password.util";
 import { sendEmailNotification } from "../utils/email.util";
 import { env } from "../config/env";
+import { toUrlSlug } from "../utils/slug.util";
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function uniqueSchoolIdentifiers(schoolName: string) {
+  const baseCode = schoolName.toLowerCase().replace(/[^a-z0-9]/g, "");
+  let code = baseCode.length >= 3 ? baseCode : `sch${baseCode}`;
+  let counter = 1;
+  while (await School.exists({ code })) { code = `${baseCode}${counter}`; counter += 1; }
+  const slugBase = toUrlSlug(schoolName);
+  let slug = slugBase;
+  let slugCounter = 1;
+  while (await School.exists({ slug })) { slugCounter += 1; slug = `${slugBase}-${slugCounter}`; }
+  return { code, slug };
+}
+
+async function schoolAdminRole() {
+  let role = await Role.findOne({ code: "ROLE_SCHOOL_ADMIN" });
+  if (!role) {
+    role = await Role.create({
+      schoolId: null,
+      name: "School Principal / Admin",
+      code: "ROLE_SCHOOL_ADMIN",
+      userType: UserType.SCHOOL_ADMIN,
+      description: "Full administrative access within the school campus",
+      permissions: ["students.view", "students.create", "students.update", "students.delete", "teachers.view", "teachers.create", "teachers.update", "attendance.view", "attendance.manage", "fees.view", "fees.collect", "fees.update", "fees.delete", "exams.view", "exams.manage", "results.view", "results.enter", "results.publish", "settings.view", "settings.update", "users.view", "users.manage", "reports.view"],
+      isSystemRole: true,
+    });
+  }
+  return role;
+}
 
 export class SuperAdminService {
   static async changeAccountStatus(schoolId:string,input:{status:"ACTIVE"|"DEACTIVATED";expectedRevision:number;reason?:string},actor:{userId:string;email:string}){
@@ -47,29 +81,33 @@ export class SuperAdminService {
     return AuditLog.create(data);
   }
 
-  static async approveSchool(schoolId: string, actor: any = { name: "Super Admin", email: "admin@acadivo.com" }) {
+  static async approveSchool(schoolId: string, actor: any = { name: "Super Admin", email: "admin@acadivo.com" }, options: { plan?: SubscriptionPlan; notes?: string } = {}) {
     const session = await mongoose.startSession();
     let school: any;
+    const paidPlan = options.plan && options.plan !== SubscriptionPlan.FREE_TRIAL ? options.plan : null;
     try {
       await session.withTransaction(async () => {
         const now = new Date(), trialEndsAt = new Date(now.getTime() + STANDARD_TRIAL_DAYS * 86400000);
-        school = await School.findOneAndUpdate({ _id: schoolId, status: SubscriptionStatus.PENDING_APPROVAL, registrationType: { $ne: "paid" }, trialStartedAt: null }, { $set: { status: SubscriptionStatus.TRIAL, plan: SubscriptionPlan.FREE_TRIAL, trialStartedAt: now, trialEndsAt } }, { new: true, runValidators: true, session });
+        const approvedPlan = paidPlan || SubscriptionPlan.FREE_TRIAL;
+        const approvedStatus = paidPlan ? SubscriptionStatus.ACTIVE : SubscriptionStatus.TRIAL;
+        const periodEnd = paidPlan ? new Date(now.getTime() + 30 * 86400000) : undefined;
+        school = await School.findOneAndUpdate({ _id: schoolId, status: SubscriptionStatus.PENDING_APPROVAL, registrationType: { $ne: "paid" }, trialStartedAt: null }, { $set: { status: approvedStatus, plan: approvedPlan, trialStartedAt: now, trialEndsAt: paidPlan ? undefined : trialEndsAt, ...(options.notes?.trim() ? { adminNotes: options.notes.trim() } : {}) } }, { new: true, runValidators: true, session });
         if (!school) throw { statusCode: 409, message: "This application was already reviewed or requires payment verification. Refresh and retry." };
         const admin = await User.findOne({ schoolId: school._id, userType: UserType.SCHOOL_ADMIN }).session(session);
         if (!admin) throw { statusCode: 409, message: "No registered school administrator exists. Approval was not applied." };
         await User.updateMany({ schoolId: school._id, status: UserStatus.PENDING_APPROVAL }, { $set: { status: UserStatus.ACTIVE }, $unset: { refreshTokenHash: 1 } }, { session });
-        await Subscription.findOneAndUpdate({ schoolId: school._id }, { $set: { plan: SubscriptionPlan.FREE_TRIAL, status: SubscriptionStatus.TRIAL, price: 0, trialStartedAt: now, trialEndsAt } }, { upsert: true, runValidators: true, session });
+        await Subscription.findOneAndUpdate({ schoolId: school._id }, { $set: { plan: approvedPlan, status: approvedStatus, price: paidPlan ? PLAN_PRICING_PKR[paidPlan] : 0, trialStartedAt: now, trialEndsAt: paidPlan ? undefined : trialEndsAt, ...(paidPlan ? { currentPeriodStart: now, currentPeriodEnd: periodEnd, paymentStatus: "PAID" as const } : {}) } }, { upsert: true, runValidators: true, session });
         if (!await AcademicSession.exists({ schoolId: school._id }).session(session)) {
           const year = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
           await AcademicSession.create([{ schoolId: school._id, name: `${year}-${year + 1}`, startDate: new Date(year, 7, 1), endDate: new Date(year + 1, 5, 30), isCurrent: true }], { session });
         }
-        await AuditLog.create([{ actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN", action: "SCHOOL_APPROVED", schoolName: school.name, schoolId: school._id, resource: `School:${school._id}`, details: "Free trial request approved; 14-day trial started and pending users activated." }], { session });
+        await AuditLog.create([{ actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN", action: "SCHOOL_APPROVED", schoolName: school.name, schoolId: school._id, resource: `School:${school._id}`, details: `${paidPlan ? `${paidPlan} plan` : "Free trial request"} approved${options.notes?.trim() ? `. Notes: ${options.notes.trim()}` : ""}.` }], { session });
       });
     } finally { await session.endSession(); }
     // Only the winning manual approval sends mail, after the transaction commits.
     const admin = await User.findOne({ schoolId: school._id, userType: UserType.SCHOOL_ADMIN }).select("email name");
-    if (admin?.email) await sendEmailNotification({ to: admin.email, subject: "School Registration Approved", greeting: `Hello ${admin.name || "School Admin"},`, text: "Your school registration has been approved. Your 14-day free trial is now active. Sign in using your existing account.", actionLabel:"Log In to Acadivo", actionUrl:frontendLink(env.FRONTEND_URL,`/${school.slug || school.code}/login`,env.NODE_ENV==="production") }).catch(() => console.error("[EMAIL] School approval notification failed."));
-    return { schoolId: school._id, schoolName: school.name, status: school.status, trialStartedAt: school.trialStartedAt, trialEndsAt: school.trialEndsAt, message: `School '${school.name}' approved. 14-Day Free Trial activated.` };
+    if (admin?.email) await sendEmailNotification({ to: admin.email, subject: "School Registration Approved", greeting: `Hello ${admin.name || "School Admin"},`, text: paidPlan ? `Your school registration has been approved on the ${paidPlan} plan. Sign in using your existing account.` : "Your school registration has been approved. Your 14-day free trial is now active. Sign in using your existing account.", actionLabel:"Log In to Acadivo", actionUrl:frontendLink(env.FRONTEND_URL,`/${school.slug || school.code}/login`,env.NODE_ENV==="production") }).catch(() => console.error("[EMAIL] School approval notification failed."));
+    return { schoolId: school._id, schoolName: school.name, status: school.status, trialStartedAt: school.trialStartedAt, trialEndsAt: school.trialEndsAt, message: paidPlan ? `School '${school.name}' approved on the ${paidPlan} plan.` : `School '${school.name}' approved. 14-Day Free Trial activated.` };
   }
 
   static async rejectSchool(schoolId: string, reason?: string, actor: any = { name: "Super Admin", email: "admin@acadivo.com" }) {
@@ -182,17 +220,42 @@ export class SuperAdminService {
     return schools.map(school => { const admin = admins.find(user => String(user.schoolId) === String(school._id)); return { ...school, adminName: admin?.name, adminEmail: admin?.email }; });
   }
 
-  static async getAllSchools() {
-    return School.find().sort({ createdAt: -1 });
+  static async getAllSchools(query: { search?: string; status?: string; plan?: string; accountStatus?: string; sort?: string; order?: string; page?: number; limit?: number } = {}) {
+    const filter: any = {};
+    if (query.status && Object.values(SubscriptionStatus).includes(query.status as SubscriptionStatus)) filter.status = query.status;
+    if (query.plan && Object.values(SubscriptionPlan).includes(query.plan as SubscriptionPlan)) filter.plan = query.plan;
+    if (query.accountStatus === "ACTIVE" || query.accountStatus === "DEACTIVATED") filter.accountStatus = query.accountStatus;
+    if (query.search?.trim()) {
+      const rx = new RegExp(escapeRegex(query.search.trim()), "i");
+      filter.$or = [{ name: rx }, { email: rx }, { code: rx }];
+    }
+    const sortField = ["createdAt", "name", "status"].includes(query.sort || "") ? query.sort! : "createdAt";
+    const sortDir = query.order === "asc" ? 1 : -1;
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const [items, total] = await Promise.all([
+      School.find(filter).sort({ [sortField]: sortDir }).skip((page - 1) * limit).limit(limit).lean(),
+      School.countDocuments(filter),
+    ]);
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
   }
 
-  static async getAllUsers(filterSchoolId?: string, filterRole?: string, filterStatus?: string) {
-    const query: any = {};
-    if (filterSchoolId) query.schoolId = filterSchoolId;
-    if (filterUserType(filterRole)) query.userType = filterRole;
-    if (filterStatus) query.status = filterStatus;
-
-    return User.find(query).populate("schoolId", "name code").populate("roleId", "name code").select("-passwordHash -refreshTokenHash").sort({ createdAt: -1 });
+  static async getAllUsers(query: { search?: string; schoolId?: string; role?: string; status?: string; page?: number; limit?: number } = {}) {
+    const filter: any = {};
+    if (query.schoolId) filter.schoolId = query.schoolId;
+    if (filterUserType(query.role)) filter.userType = query.role;
+    if (query.status && Object.values(UserStatus).includes(query.status as UserStatus)) filter.status = query.status;
+    if (query.search?.trim()) {
+      const rx = new RegExp(escapeRegex(query.search.trim()), "i");
+      filter.$or = [{ name: rx }, { email: rx }];
+    }
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 25));
+    const [items, total] = await Promise.all([
+      User.find(filter).populate("schoolId", "name code").populate("roleId", "name code").select("-passwordHash -refreshTokenHash").sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.countDocuments(filter),
+    ]);
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
   }
 
   static async updateSchoolStatus(schoolId: string, status: SubscriptionStatus, plan?: SubscriptionPlan, actor: any = { name: "Super Admin", email: "admin@acadivo.com" }) {
@@ -230,8 +293,21 @@ export class SuperAdminService {
     };
   }
 
-  static async getAuditLogs() {
-    return AuditLog.find().sort({ createdAt: -1 }).limit(100);
+  static async getAuditLogs(query: { search?: string; action?: string; schoolId?: string; page?: number; limit?: number } = {}) {
+    const filter: any = {};
+    if (query.schoolId) filter.schoolId = query.schoolId;
+    if (query.action?.trim()) filter.action = new RegExp(`^${escapeRegex(query.action.trim())}`, "i");
+    if (query.search?.trim()) {
+      const rx = new RegExp(escapeRegex(query.search.trim()), "i");
+      filter.$or = [{ action: rx }, { actorEmail: rx }, { actorName: rx }, { schoolName: rx }, { resource: rx }];
+    }
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 25));
+    const [items, total] = await Promise.all([
+      AuditLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      AuditLog.countDocuments(filter),
+    ]);
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
   }
 
   static async getPlans() {
@@ -273,6 +349,233 @@ export class SuperAdminService {
     }
 
     return dbPlans.map((p:any)=>({...(typeof p.toObject === "function" ? p.toObject() : p),features:PLAN_FEATURE_LABELS[p.code]||[],enabledFeatures:PLAN_FEATURES[p.code]||[]}));
+  }
+
+  static async createSchool(input: {
+    schoolName: string; schoolEmail: string; schoolPhone: string; schoolAddress: string;
+    studentCountRange: string; teacherCount: number;
+    adminName: string; adminEmail: string; adminPhone?: string;
+    password?: string; plan: SubscriptionPlan; status: string;
+    billingCycle: "monthly" | "annual"; trialDays?: number;
+    currentPeriodEnd?: string; price?: number; adminNotes?: string;
+  }, actor: any) {
+    const schoolEmail = input.schoolEmail.toLowerCase();
+    const adminEmail = input.adminEmail.toLowerCase();
+    if (await School.exists({ email: schoolEmail })) throw { statusCode: 409, message: "A school with this email is already registered." };
+    if (await User.exists({ email: adminEmail })) throw { statusCode: 409, message: "A user with this admin email already exists." };
+
+    const isTrial = input.status === "TRIAL";
+    const plan = isTrial ? SubscriptionPlan.FREE_TRIAL : (input.plan === SubscriptionPlan.FREE_TRIAL ? SubscriptionPlan.STARTER : input.plan);
+    const status = (Object.values(SubscriptionStatus) as string[]).includes(input.status) ? input.status as SubscriptionStatus : SubscriptionStatus.ACTIVE;
+    const now = new Date();
+    const trialEndsAt = isTrial ? new Date(now.getTime() + (input.trialDays || STANDARD_TRIAL_DAYS) * 86400000) : undefined;
+    const periodEnd = !isTrial && status !== SubscriptionStatus.PENDING_APPROVAL && status !== SubscriptionStatus.SUSPENDED && status !== SubscriptionStatus.EXPIRED
+      ? input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : new Date(now.getTime() + (input.billingCycle === "annual" ? 365 : 30) * 86400000)
+      : undefined;
+    const price = input.price ?? PLAN_PRICING_PKR[plan];
+    const { code, slug } = await uniqueSchoolIdentifiers(input.schoolName);
+    const role = await schoolAdminRole();
+    const generatedPassword = !input.password;
+    const tempPassword = input.password || randomBytes(12).toString("base64url");
+    const passwordHash = await hashPassword(tempPassword);
+
+    const session = await mongoose.startSession();
+    let school: any;
+    try {
+      await session.withTransaction(async () => {
+        [school] = await School.create([{
+          name: input.schoolName, code, slug, email: schoolEmail,
+          phone: input.schoolPhone, address: input.schoolAddress,
+          studentCountRange: input.studentCountRange, teacherCount: input.teacherCount,
+          plan, status, registrationType: isTrial || status === SubscriptionStatus.PENDING_APPROVAL ? "trial" : "paid",
+          trialStartedAt: isTrial ? now : undefined, trialEndsAt,
+          adminNotes: input.adminNotes?.trim() || undefined,
+        }], { session });
+
+        await User.create([{
+          schoolId: school._id, roleId: role._id, userType: UserType.SCHOOL_ADMIN,
+          name: input.adminName, email: adminEmail, passwordHash,
+          status: UserStatus.ACTIVE, isEmailVerified: true,
+        }], { session });
+
+        await Subscription.create([{
+          schoolId: school._id, plan, status, price,
+          billingCycle: input.billingCycle,
+          trialStartedAt: isTrial ? now : undefined, trialEndsAt,
+          currentPeriodStart: periodEnd ? now : undefined, currentPeriodEnd: periodEnd,
+          paymentStatus: "PAID",
+        }], { session });
+
+        if (!await AcademicSession.exists({ schoolId: school._id }).session(session)) {
+          const year = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+          await AcademicSession.create([{ schoolId: school._id, name: `${year}-${year + 1}`, startDate: new Date(year, 7, 1), endDate: new Date(year + 1, 5, 30), isCurrent: true }], { session });
+        }
+
+        await AuditLog.create([{
+          actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+          action: "SCHOOL_CREATED_MANUALLY", schoolName: school.name, schoolId: school._id,
+          resource: `School:${school._id}`,
+          details: JSON.stringify({ plan, status, adminEmail, code, slug, billingCycle: input.billingCycle, price }),
+        }], { session });
+      });
+    } catch (error: any) {
+      if (error.code === 11000) throw { statusCode: 409, message: "A school, administrator email or school identifier is already registered." };
+      throw error;
+    } finally { await session.endSession(); }
+
+    if (adminEmail) await sendEmailNotification({
+      to: adminEmail, subject: "Your Acadivo School Account Is Ready",
+      greeting: `Hello ${input.adminName},`,
+      text: `Your school '${school.name}' has been set up on the Acadivo platform. Sign in with your admin email${generatedPassword ? " using the temporary password provided to your platform administrator" : " using the password you provided"}.`,
+      actionLabel: "Log In to Acadivo",
+      actionUrl: frontendLink(env.FRONTEND_URL, `/${slug || code}/login`, env.NODE_ENV === "production"),
+    }).catch(() => console.error("[EMAIL] Manual school onboarding notification failed."));
+
+    return {
+      school, adminEmail,
+      credentials: generatedPassword ? { email: adminEmail, temporaryPassword: tempPassword } : undefined,
+      message: `School '${school.name}' created with ${plan} plan (${status}).`,
+    };
+  }
+
+  static async updateSchool(schoolId: string, input: Record<string, any>, actor: any) {
+    const school = await School.findById(schoolId);
+    if (!school) throw { statusCode: 404, message: "School not found." };
+    if (input.email && input.email.toLowerCase() !== school.email) {
+      if (await School.exists({ email: input.email.toLowerCase(), _id: { $ne: school._id } })) throw { statusCode: 409, message: "Another school already uses this email." };
+    }
+    const before = school.toObject();
+    const allowed = ["name", "phone", "address", "studentCountRange", "teacherCount", "adminNotes", "logoUrl", "dateFormat"];
+    const changes: Record<string, any> = {};
+    for (const key of allowed) if (input[key] !== undefined) { school.set(key, input[key]); changes[key] = input[key]; }
+    if (input.email !== undefined) { school.set("email", input.email.toLowerCase()); changes.email = input.email.toLowerCase(); }
+    await school.save();
+    const after = school.toObject();
+    const diff = Object.keys(changes).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    if (diff.length) {
+      await AuditLog.create({
+        actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+        action: "SCHOOL_UPDATED", schoolName: school.name, schoolId: school._id,
+        resource: `School:${school._id}`,
+        details: JSON.stringify({ changed: diff }), previousValue: before, newValue: after,
+      });
+    }
+    return { school, message: `School '${school.name}' updated.` };
+  }
+
+  static async deleteSchool(schoolId: string, actor: any) {
+    const school = await School.findById(schoolId);
+    if (!school) throw { statusCode: 404, message: "School not found." };
+    if (school.status !== SubscriptionStatus.PENDING_APPROVAL) {
+      throw { statusCode: 409, message: "Only pending registration applications can be deleted. Active or reviewed schools must be deactivated instead." };
+    }
+    const snapshot = { name: school.name, code: school.code, email: school.email, status: school.status };
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await User.deleteMany({ schoolId: school._id }, { session });
+        await Subscription.deleteMany({ schoolId: school._id }, { session });
+        await AcademicSession.deleteMany({ schoolId: school._id }, { session });
+        await School.deleteOne({ _id: school._id }, { session });
+        await AuditLog.create([{
+          actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+          action: "SCHOOL_DELETED", schoolName: school.name, resource: `School:${school._id}`,
+          details: JSON.stringify({ ...snapshot, reason: "Pending application permanently removed by superadmin." }),
+        }], { session });
+      });
+    } finally { await session.endSession(); }
+    return { message: `Pending application '${school.name}' deleted.` };
+  }
+
+  static async manageSubscription(schoolId: string, input: {
+    plan?: SubscriptionPlan; status?: SubscriptionStatus; billingCycle?: "monthly" | "annual";
+    currentPeriodEnd?: string | null; price?: number; extendDays?: number;
+    paymentStatus?: "UNPAID" | "PAID" | "FAILED";
+  }, actor: any) {
+    const school = await School.findById(schoolId);
+    if (!school) throw { statusCode: 404, message: "School not found." };
+    if (school.status === SubscriptionStatus.PENDING_APPROVAL) throw { statusCode: 409, message: "Approve or reject this pending application before managing its subscription." };
+
+    const subscription = await Subscription.findOne({ schoolId });
+    if (!subscription && !input.plan && !input.status) throw { statusCode: 404, message: "No subscription record exists for this school." };
+
+    const before = { schoolPlan: school.plan, schoolStatus: school.status, subscription: subscription ? subscription.toObject() : null };
+    const now = new Date();
+
+    if (input.plan) {
+      school.plan = input.plan;
+      if (subscription) { subscription.plan = input.plan; subscription.price = input.price ?? PLAN_PRICING_PKR[input.plan]; }
+    } else if (input.price !== undefined && subscription) {
+      subscription.price = input.price;
+    }
+    if (input.status) {
+      school.status = input.status;
+      if (subscription) subscription.status = input.status;
+    }
+    if (subscription) {
+      if (input.billingCycle) subscription.billingCycle = input.billingCycle;
+      if (input.paymentStatus) subscription.paymentStatus = input.paymentStatus;
+      if (input.currentPeriodEnd !== undefined) subscription.currentPeriodEnd = input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : undefined;
+      if (input.extendDays) {
+        if ([SubscriptionStatus.TRIAL, SubscriptionStatus.TRIAL_EXPIRED].includes(school.status)) {
+          const base = school.trialEndsAt && new Date(school.trialEndsAt) > now ? new Date(school.trialEndsAt) : now;
+          const extended = new Date(base.getTime() + input.extendDays * 86400000);
+          school.trialEndsAt = extended;
+          if (school.status === SubscriptionStatus.TRIAL_EXPIRED) school.status = SubscriptionStatus.TRIAL;
+          if (subscription) { subscription.trialEndsAt = extended; if (subscription.status === SubscriptionStatus.TRIAL_EXPIRED) subscription.status = SubscriptionStatus.TRIAL; }
+        } else {
+          const base = subscription.currentPeriodEnd && new Date(subscription.currentPeriodEnd) > now ? new Date(subscription.currentPeriodEnd) : now;
+          subscription.currentPeriodEnd = new Date(base.getTime() + input.extendDays * 86400000);
+        }
+      }
+      if (!subscription.currentPeriodStart && subscription.currentPeriodEnd) subscription.currentPeriodStart = now;
+      await subscription.save();
+    }
+    await school.save();
+
+    const after = { schoolPlan: school.plan, schoolStatus: school.status, subscription: subscription ? subscription.toObject() : null };
+    await AuditLog.create({
+      actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+      action: "SUBSCRIPTION_MANAGED", schoolName: school.name, schoolId: school._id,
+      resource: `School:${school._id}`,
+      details: JSON.stringify(input), previousValue: before, newValue: after,
+    });
+
+    return { school, subscription, message: `Subscription for '${school.name}' updated.` };
+  }
+
+  static async getSubscriptions(query: { status?: string; plan?: string; search?: string; expiringWithinDays?: number } = {}) {
+    const schoolFilter: any = {};
+    if (query.search?.trim()) {
+      const rx = new RegExp(escapeRegex(query.search.trim()), "i");
+      schoolFilter.$or = [{ name: rx }, { code: rx }, { email: rx }];
+    }
+    const schoolIds = await School.distinct("_id", schoolFilter);
+    const filter: any = { schoolId: { $in: schoolIds.length ? schoolIds : [new mongoose.Types.ObjectId("000000000000000000000000")] } };
+    if (query.status && Object.values(SubscriptionStatus).includes(query.status as SubscriptionStatus)) filter.status = query.status;
+    if (query.plan && Object.values(SubscriptionPlan).includes(query.plan as SubscriptionPlan)) filter.plan = query.plan;
+    if (query.expiringWithinDays) {
+      const horizon = new Date(Date.now() + query.expiringWithinDays * 86400000);
+      filter.currentPeriodEnd = { $ne: null, $lte: horizon };
+    }
+    const items = await Subscription.find(filter)
+      .populate({ path: "schoolId", select: "name code email status plan accountStatus" })
+      .sort({ currentPeriodEnd: 1, updatedAt: -1 }).limit(500).lean();
+    return { items, total: items.length };
+  }
+
+  static async upsertPlan(input: { code: SubscriptionPlan; name: string; priceMonthlyPKR: number; priceAnnualPKR: number; description: string; features: string[]; isActive: boolean }, actor: any) {
+    const plan = await Plan.findOneAndUpdate(
+      { code: input.code },
+      { $set: { name: input.name, priceMonthlyPKR: input.priceMonthlyPKR, priceAnnualPKR: input.priceAnnualPKR, description: input.description, features: input.features, isActive: input.isActive, isCustom: true } },
+      { upsert: true, new: true, runValidators: true }
+    );
+    await this.logAudit({
+      actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+      action: "PLAN_UPDATED", resource: `Plan:${plan.code}`,
+      details: JSON.stringify({ name: input.name, priceMonthlyPKR: input.priceMonthlyPKR, priceAnnualPKR: input.priceAnnualPKR, isActive: input.isActive }),
+    });
+    return plan;
   }
 
   static async getPlatformAnalytics(period = "month") {

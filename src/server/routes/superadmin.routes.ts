@@ -12,6 +12,10 @@ import {
   UpdateSchoolSubscriptionSchema,
   ExtendTrialSchema,
   ResetAdminPasswordSchema,
+  CreateSchoolSchema,
+  UpdateSchoolSchema,
+  ManageSubscriptionSchema,
+  UpsertPlanSchema,
 } from "../validators/superadmin.validator";
 
 const router = Router();
@@ -26,6 +30,12 @@ router.patch("/schools/:schoolId/account-status",async(req,res,next)=>{try{
 }catch(e){next(e);}});
 router.get("/pending-schools", SuperAdminController.getPendingSchools);
 router.get("/all-schools", SuperAdminController.getAllSchools);
+router.post("/schools", validate(CreateSchoolSchema), SuperAdminController.createSchool);
+router.get("/subscriptions", SuperAdminController.getSubscriptions);
+router.patch("/schools/:schoolId", validate(UpdateSchoolSchema), SuperAdminController.updateSchool);
+router.delete("/schools/:schoolId", SuperAdminController.deleteSchool);
+router.post("/schools/:schoolId/subscription", validate(ManageSubscriptionSchema), SuperAdminController.manageSubscription);
+router.post("/plans", validate(UpsertPlanSchema), SuperAdminController.upsertPlan);
 router.get("/schools/:schoolId", SuperAdminController.getSchoolDetails);
 router.get("/all-users", SuperAdminController.getAllUsers);
 router.get("/audit-logs", SuperAdminController.getAuditLogs);

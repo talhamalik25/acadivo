@@ -56,6 +56,7 @@ export interface ISchool extends Document {
     lateFineDailyRate?: number;
     unpaidBalancesCarryForward?: boolean;
   };
+  adminNotes?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -123,6 +124,7 @@ const SchoolSchema = new Schema<ISchool>(
       lateFineDailyRate: { type: Number, default: 0 },
       unpaidBalancesCarryForward: { type: Boolean, default: true },
     },
+    adminNotes: { type: String, maxlength: 2000 },
   },
   { timestamps: true }
 );

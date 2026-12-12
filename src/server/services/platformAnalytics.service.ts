@@ -3,6 +3,7 @@ import { User } from "../models/user.model";
 import { Student } from "../models/student.model";
 import { Subscription } from "../models/subscription.model";
 import { SubscriptionPayment } from "../models/subscriptionPayment.model";
+import { AuditLog } from "../models/auditLog.model";
 import { expireTrials } from "./trialLifecycle.service";
 
 export function analyticsPeriodStart(period: string, now = new Date()) {
@@ -21,7 +22,7 @@ export async function platformAnalytics(period = "month", now = new Date()) {
   const scope = { schoolId: { $in: schoolIds } };
   const start = analyticsPeriodStart(period, now), monthStart = analyticsPeriodStart("month", now);
   const chartFormat = period === "today" ? "%Y-%m-%d %H:00" : period === "year" ? "%Y-%m" : "%Y-%m-%d";
-  const [schoolCounts, totalUsers, totalTeachers, totalStudents, activeSubscriptions, revenue, monthlyRevenue, totalRevenue, revenueSeries] = await Promise.all([
+  const [schoolCounts, totalUsers, totalTeachers, totalStudents, activeSubscriptions, revenue, monthlyRevenue, totalRevenue, revenueSeries, schoolsByPlan, registeredThisMonth, mrrRows, renewalsDue, recentSchools, recentActivity] = await Promise.all([
     School.aggregate([{ $match: { isDemo: { $ne: true } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
     User.countDocuments({ $or: [{ schoolId: null }, scope] }),
     User.countDocuments({ ...scope, userType: "TEACHER" }),
@@ -31,6 +32,12 @@ export async function platformAnalytics(period = "month", now = new Date()) {
     SubscriptionPayment.aggregate([{ $match: { ...scope, status: "APPROVED", reviewedAt: { $gte: monthStart, $lte: now } } }, { $group: { _id: null, amount: { $sum: "$amount" } } }]),
     SubscriptionPayment.aggregate([{ $match: { ...scope, status: "APPROVED" } }, { $group: { _id: null, amount: { $sum: "$amount" } } }]),
     SubscriptionPayment.aggregate([{ $match: { ...scope, status: "APPROVED", reviewedAt: { $gte: start, $lte: now } } }, { $group: { _id: { $dateToString: { date: "$reviewedAt", format: chartFormat, timezone: "Asia/Karachi" } }, amount: { $sum: "$amount" }, payments: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+    School.aggregate([{ $match: { isDemo: { $ne: true } } }, { $group: { _id: "$plan", count: { $sum: 1 } } }]),
+    School.countDocuments({ isDemo: { $ne: true }, createdAt: { $gte: monthStart, $lte: now } }),
+    Subscription.find({ ...scope, status: "ACTIVE" }).select("plan price billingCycle").lean(),
+    Subscription.countDocuments({ ...scope, currentPeriodEnd: { $gt: now, $lte: new Date(now.getTime() + 30 * 86400000) } }),
+    School.find({ isDemo: { $ne: true } }).sort({ createdAt: -1 }).limit(6).select("name code plan status createdAt").lean(),
+    AuditLog.find({ actorRole: "SUPER_ADMIN" }).sort({ createdAt: -1 }).limit(8).select("action actorName actorEmail schoolName resource details createdAt").lean(),
   ]);
   const counts = Object.fromEntries(schoolCounts.map((item: any) => [item._id, item.count]));
   return {
@@ -42,6 +49,12 @@ export async function platformAnalytics(period = "month", now = new Date()) {
     monthlyRevenuePKR: monthlyRevenue[0]?.amount || 0, revenuePKR: revenue[0]?.amount || 0,
     approvedPayments: revenue[0]?.count || 0, totalRevenuePKR: totalRevenue[0]?.amount || 0,
     revenueSeries: revenueSeries.map((item: any) => ({ period: item._id, amount: item.amount, payments: item.payments })),
+    schoolsByPlan: schoolsByPlan.map((item: any) => ({ plan: item._id, count: item.count })),
+    registeredThisMonth,
+    mrrPKR: Math.round(mrrRows.reduce((sum: number, item: any) => sum + (item.billingCycle === "annual" ? item.price / 12 : item.price), 0)),
+    renewalsDueSoon: renewalsDue,
+    recentSchools,
+    recentActivity,
     period, periodStart: start, timezone: "Asia/Karachi",
   };
 }
