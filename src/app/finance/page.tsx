@@ -94,7 +94,7 @@ export default function FinanceDashboardPage() {
       <PageHeading
         eyebrow="School finance"
         title="Fee collection & accounts"
-        description="Challans, receipts, expenses and outstanding balances."
+        description="Invoices, receipts, expenses and outstanding balances."
         detail={
           <>
             Net collection surplus ·{" "}
@@ -148,13 +148,13 @@ export default function FinanceDashboardPage() {
           <div className="flex justify-between items-center border-b border-zinc-100 pb-3">
             <h2 className="text-base font-bold text-zinc-950 flex items-center gap-2">
               <PieChart className="h-5 w-5 text-red-600" />
-              Fee Challan Realization Distribution
+              Fee payment status
             </h2>
             <Link
               href="/finance/challans"
               className="text-xs text-red-600 font-bold hover:underline flex items-center gap-1"
             >
-              Challan Ledger <ArrowRight className="h-3.5 w-3.5" />
+              Fee invoices <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -196,7 +196,7 @@ export default function FinanceDashboardPage() {
           {/* Progress Bar Representation */}
           <div className="space-y-2 pt-2">
             <div className="flex justify-between text-xs font-semibold text-zinc-700">
-              <span>Collection Realization Percentage</span>
+              <span>Share of invoices fully paid</span>
               <span>{paidPct}% Paid</span>
             </div>
             <div className="w-full bg-zinc-100 h-3 rounded-full overflow-hidden flex">

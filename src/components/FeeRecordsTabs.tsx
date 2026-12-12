@@ -8,9 +8,9 @@ import { portalNavigation, type PortalRole } from "@/lib/portal-navigation";
 
 const feeRecordLabels = ["Fee Defaulters", "Parent payments", "Challans", "Receipts"] as const;
 const tabLabels: Record<(typeof feeRecordLabels)[number], string> = {
-  "Fee Defaulters": "Defaulters",
+  "Fee Defaulters": "Unpaid students",
   "Parent payments": "Parent payments",
-  Challans: "Challans",
+  Challans: "Invoices",
   Receipts: "Receipts",
 };
 

@@ -7,7 +7,8 @@ import { StudentAvatar } from "@/components/StudentAvatar";
 
 import { Presence } from "@/components/Motion";
 import { requestReason } from "@/components/ConfirmationHost";
-import { PaymentDialog, type CollectedResult } from "@/components/fee-collection/PaymentDialog";
+import { PaymentDialog, type CollectedResult, type CollectChallanInput } from "@/components/fee-collection/PaymentDialog";
+import { QuickCollect } from "@/components/fee-collection/QuickCollect";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BadgeDollarSign,
@@ -157,6 +158,37 @@ export function FinanceCollectionWorkspace() {
     void loadChallans();
   }, [loadChallans]);
 
+  // Deep link: /finance/collection?collect=<studentId> opens the collect
+  // dialog straight away (used by the "Collect fee" shortcut on student rows).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const studentId = params.get("collect");
+    const ledgerId = params.get("ledger");
+    if (!studentId && !ledgerId) return;
+    let live = true;
+    const request = studentId
+      ? financeApi.getStudentLedger(studentId).then((response) => {
+          if (!live) return;
+          const st = response?.data?.student || {};
+          setSelectedChallan({
+            studentId,
+            studentName: st.name || "Student",
+            rollNo: st.rollNumber,
+            className: st.className,
+            sectionName: st.sectionName,
+            fatherName: st.fatherName || st.parentInfo?.fatherName,
+            admissionNo: st.admissionNumber,
+          });
+        })
+      : financeApi.getStudentLedger(ledgerId!).then((response) => {
+          if (live) setLedger(response?.data || null);
+        });
+    request.catch(() => { /* manual fallback: user can search */ });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     let live = true;
     Promise.allSettled([
@@ -208,12 +240,23 @@ export function FinanceCollectionWorkspace() {
   useRecordRefresh(loadChallans, ["finance"]);
   // Collect dialog: only the open challan lives here; per-payment detail state
   // now lives inside <PaymentDialog/>.
-  const [selectedChallan, setSelectedChallan] = useState<ChallanRecord | null>(
+  const [selectedChallan, setSelectedChallan] = useState<CollectChallanInput | null>(
     null,
   );
 
   const handleOpenCollect = (c: ChallanRecord) => {
-    setSelectedChallan(c);
+    setSelectedChallan({
+      id: c.id,
+      studentId: c.studentId,
+      studentName: c.studentName,
+      rollNo: c.rollNo,
+      className: c.className,
+      sectionName: c.sectionName,
+      fatherName: c.fatherName,
+      admissionNo: c.admissionNo,
+      challanNo: c.challanNo,
+      monthKey: c.monthKey,
+    });
   };
 
   const handleCollected = async ({
@@ -418,6 +461,8 @@ export function FinanceCollectionWorkspace() {
           </p>
         </div>
       </header>
+
+      <QuickCollect onSelect={setSelectedChallan} />
 
       {loadError && (
         <p
@@ -795,10 +840,10 @@ export function FinanceCollectionWorkspace() {
                           type="button"
                           disabled={openingLedger}
                           onClick={() => void openLedger(c.studentId)}
-                          title="View student fee ledger"
+                          title="View student fee account"
                           className="inline-flex h-8 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
                         >
-                          Ledger
+                          Fee account
                         </button>
                         {c.status !== "PAID" && c.status !== "ZERO_BALANCE" && c.status !== "VOIDED" && c.status !== "NO_FEE_GENERATED" && c.status !== "FREE_ZERO_PAYABLE" && (
                           <button
@@ -844,18 +889,7 @@ export function FinanceCollectionWorkspace() {
 
       {selectedChallan && (
         <PaymentDialog
-          challan={{
-            id: selectedChallan.id,
-            studentId: selectedChallan.studentId,
-            studentName: selectedChallan.studentName,
-            rollNo: selectedChallan.rollNo,
-            className: selectedChallan.className,
-            sectionName: selectedChallan.sectionName,
-            fatherName: selectedChallan.fatherName,
-            admissionNo: selectedChallan.admissionNo,
-            challanNo: selectedChallan.challanNo,
-            monthKey: selectedChallan.monthKey,
-          }}
+          challan={selectedChallan}
           canAdjustFees={canAdjustFees}
           slipSettings={slipSettings}
           defaultMonthKey={filterMonth}
@@ -877,7 +911,7 @@ export function FinanceCollectionWorkspace() {
         />
       )}
       <Presence show={Boolean(ledger)} kind="modal">
-        {ledger && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Student fee ledger" className="max-h-[90vh] w-full max-w-5xl overflow-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3 border-b pb-3"><div><h2 className="text-lg font-bold">Student fee ledger</h2><p className="text-sm text-zinc-500">{ledger.student?.name} · {ledger.student?.className} · Roll {ledger.student?.rollNumber}</p></div><button onClick={()=>setLedger(null)} className="rounded-lg border px-3 py-2 text-sm">Close</button></div><div className="my-4 grid gap-3 sm:grid-cols-3">{[["Charged",ledger.summary?.totalCharged],["Paid",ledger.summary?.totalPaid],["Outstanding",ledger.summary?.remainingBalance],["Current month",ledger.summary?.currentMonthPayable],["Previous months",ledger.summary?.previousMonthsOutstanding],["Late fines",ledger.summary?.outstandingLateFines],["Payments received",ledger.summary?.totalPaymentsReceived]].map(([label,value])=><div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-zinc-500">{label}</p><strong>PKR {formatPKR(Number(value||0))}</strong></div>)}</div><h3 className="mb-2 font-semibold">Month-wise fee history</h3><div className="mb-5 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-zinc-50"><tr>{["Month / type","Original","Concession","Fine","Net payable","Paid","Remaining","Due date","Payment date","Status","Receipt"].map(x=><th className="p-2" key={x}>{x}</th>)}</tr></thead><tbody>{(ledger.challans||[]).map((row:any)=><tr className="border-t" key={row._id}><td className="p-2">{feeMonthLabel(row.monthKey)} · {row.feeStructureTitle||row.feeBreakdown?.feeType||"Fee"}<small className="block text-zinc-500">{row.academicSession}</small></td><td className="p-2">{formatPKR(row.originalFeeAmountPKR)}</td><td className="p-2">{formatPKR(row.concessionsPKR)}</td><td className="p-2">{formatPKR(row.fineAmountPKR)}</td><td className="p-2">{formatPKR(row.netPayablePKR)}</td><td className="p-2">{formatPKR(row.amountPaidPKR)}</td><td className="p-2 font-semibold">{formatPKR(row.outstandingPKR)}</td><td className="p-2">{row.dueDate?new Date(row.dueDate).toLocaleDateString():"—"}</td><td className="p-2">{row.lastPaymentDate?new Date(row.lastPaymentDate).toLocaleDateString():"—"}</td><td className="p-2">{row.paymentStatus}</td><td className="p-2">{row.amountPaidPKR>0&&<button onClick={()=>void openReceipt(String(row._id))} className="underline">View receipt</button>}</td></tr>)}</tbody></table></div><h3 className="mb-2 font-semibold">Payment transaction history</h3><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-zinc-50"><tr>{["Date","Receipt","Challan","Method / reference","Amount PKR","Collected by",""].map((x,index)=><th className="p-2" key={`${x}-${index}`}>{x}</th>)}</tr></thead><tbody>{(ledger.payments||[]).map((payment:any)=><tr className="border-t" key={payment._id}><td className="p-2">{new Date(payment.paidAt).toLocaleDateString()}</td><td className="p-2 font-mono">{payment.collectionReceiptNumber||payment.receiptNumber}</td><td className="p-2 font-mono">{ledger.challans?.find((row:any)=>String(row._id)===String(payment.challanId))?.challanNumber}</td><td className="p-2">{payment.paymentMethod}{payment.transactionReference?` · ${payment.transactionReference}`:""}</td><td className="p-2 font-semibold">PKR {formatPKR(payment.amountPKR)}</td><td className="p-2">{payment.collectedByUserName||"—"}</td><td className="p-2"><button disabled={openingReceipt} onClick={()=>void openReceiptByPayment(String(payment._id))} className="underline disabled:opacity-50">Receipt</button></td></tr>)}</tbody></table></div>{!(ledger.payments||[]).length&&<p className="py-5 text-sm text-zinc-500">No payments recorded for this student yet.</p>}</section></div>}
+        {ledger && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Student fee account" className="max-h-[90vh] w-full max-w-5xl overflow-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3 border-b pb-3"><div><h2 className="text-lg font-bold">Student fee account</h2><p className="text-sm text-zinc-500">{ledger.student?.name} · {ledger.student?.className} · Roll {ledger.student?.rollNumber}</p></div><button onClick={()=>setLedger(null)} className="rounded-lg border px-3 py-2 text-sm">Close</button></div><div className="my-4 grid gap-3 sm:grid-cols-3">{[["Charged",ledger.summary?.totalCharged],["Paid",ledger.summary?.totalPaid],["Outstanding",ledger.summary?.remainingBalance],["Current month",ledger.summary?.currentMonthPayable],["Previous months",ledger.summary?.previousMonthsOutstanding],["Late fines",ledger.summary?.outstandingLateFines],["Payments received",ledger.summary?.totalPaymentsReceived]].map(([label,value])=><div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-zinc-500">{label}</p><strong>PKR {formatPKR(Number(value||0))}</strong></div>)}</div><h3 className="mb-2 font-semibold">Month-wise fee history</h3><div className="mb-5 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-zinc-50"><tr>{["Month / type","Original","Concession","Fine","Net payable","Paid","Remaining","Due date","Payment date","Status","Receipt"].map(x=><th className="p-2" key={x}>{x}</th>)}</tr></thead><tbody>{(ledger.challans||[]).map((row:any)=><tr className="border-t" key={row._id}><td className="p-2">{feeMonthLabel(row.monthKey)} · {row.feeStructureTitle||row.feeBreakdown?.feeType||"Fee"}<small className="block text-zinc-500">{row.academicSession}</small></td><td className="p-2">{formatPKR(row.originalFeeAmountPKR)}</td><td className="p-2">{formatPKR(row.concessionsPKR)}</td><td className="p-2">{formatPKR(row.fineAmountPKR)}</td><td className="p-2">{formatPKR(row.netPayablePKR)}</td><td className="p-2">{formatPKR(row.amountPaidPKR)}</td><td className="p-2 font-semibold">{formatPKR(row.outstandingPKR)}</td><td className="p-2">{row.dueDate?new Date(row.dueDate).toLocaleDateString():"—"}</td><td className="p-2">{row.lastPaymentDate?new Date(row.lastPaymentDate).toLocaleDateString():"—"}</td><td className="p-2">{row.paymentStatus}</td><td className="p-2">{row.amountPaidPKR>0&&<button onClick={()=>void openReceipt(String(row._id))} className="underline">View receipt</button>}</td></tr>)}</tbody></table></div><h3 className="mb-2 font-semibold">Payment transaction history</h3><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-zinc-50"><tr>{["Date","Receipt","Challan","Method / reference","Amount PKR","Collected by",""].map((x,index)=><th className="p-2" key={`${x}-${index}`}>{x}</th>)}</tr></thead><tbody>{(ledger.payments||[]).map((payment:any)=><tr className="border-t" key={payment._id}><td className="p-2">{new Date(payment.paidAt).toLocaleDateString()}</td><td className="p-2 font-mono">{payment.collectionReceiptNumber||payment.receiptNumber}</td><td className="p-2 font-mono">{ledger.challans?.find((row:any)=>String(row._id)===String(payment.challanId))?.challanNumber}</td><td className="p-2">{payment.paymentMethod}{payment.transactionReference?` · ${payment.transactionReference}`:""}</td><td className="p-2 font-semibold">PKR {formatPKR(payment.amountPKR)}</td><td className="p-2">{payment.collectedByUserName||"—"}</td><td className="p-2"><button disabled={openingReceipt} onClick={()=>void openReceiptByPayment(String(payment._id))} className="underline disabled:opacity-50">Receipt</button></td></tr>)}</tbody></table></div>{!(ledger.payments||[]).length&&<p className="py-5 text-sm text-zinc-500">No payments recorded for this student yet.</p>}</section></div>}
       </Presence>
     </div>
   );

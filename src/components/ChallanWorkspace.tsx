@@ -165,7 +165,7 @@ export default function ChallanWorkspace() {
       const response=await financeApi.getChallanDirectory({...directoryFilters,limit:50,skip:directoryPage*50});
       setDirectoryRows(response.data?.items||[]);setDirectoryTotal(Number(response.data?.total||0));
       if(directoryPage===0)setSelectedGenerated([]);
-    } catch(error:any){setError(error?.message||"Unable to retrieve saved challans.");setDirectoryRows([]);setDirectoryTotal(0);}
+    } catch(error:any){setError(error?.message||"Unable to retrieve saved invoices.");setDirectoryRows([]);setDirectoryTotal(0);}
     finally{setDirectoryLoading(false);}
   },[directoryFilters,directoryPage,user?.branchId]);
   useEffect(()=>{if(!directoryOptionsReady||activeTab!=="generated")return;const timeout=setTimeout(()=>void loadGenerated(),250);return()=>clearTimeout(timeout);},[directoryOptionsReady,activeTab,loadGenerated]);
@@ -220,7 +220,7 @@ export default function ChallanWorkspace() {
     if (busy || !ids.length) return;
     const existingSelected = selectedBills(ids);
     if (existingSelected.length === ids.length) {
-      setNotice("Challans already exist for all selected students. Existing challans and payments were preserved.");
+      setNotice("Invoices already exist for all selected students. Existing invoices and payments were preserved.");
       return;
     }
     const selectedRows = ids.map((id) => rows.find((item) => String(item._id) === id)).filter(Boolean);
@@ -237,15 +237,15 @@ export default function ChallanWorkspace() {
           previewSummaries.push(result.data);
         }
       }
-    } catch(e:any) { setError(e.message||"Unable to calculate the challan preview."); return; }
+    } catch(e:any) { setError(e.message||"Unable to calculate the invoice preview."); return; }
     finally { setBusy(false); setProgress(""); }
     const preview={eligible:previewSummaries.reduce((n,x)=>n+Number(x.totalEligibleStudents||0),0),create:previewSummaries.reduce((n,x)=>n+Number(x.challansToBeGenerated||0),0),existing:previewSummaries.reduce((n,x)=>n+Number(x.existingDuplicateChallans||0),0),zero:previewSummaries.reduce((n,x)=>n+Number(x.freeOrZeroFeeStudents||0),0),payable:previewSummaries.reduce((n,x)=>n+Number(x.expectedPayablePKR||0),0),missing:previewSummaries.flatMap(x=>x.missingFeeStructures||[])};
     const missingText=preview.missing.length?` Missing fee structures (${preview.missing.length}): ${preview.missing.slice(0,5).map((x:any)=>x.name).join(", ")}${preview.missing.length>5?", …":""}.`:"";
     const missingIds=new Set(preview.missing.map((x:any)=>String(x.studentId)));
     for(const [classId,classRows] of grouped) grouped.set(classId,classRows.filter((item:any)=>!missingIds.has(String(item._id))));
     const generationIds=ids.filter(id=>!missingIds.has(id));
-    if(!generationIds.length){setNotice(`No challans were generated because all selected students need eligible fee structures.${missingText}`);return;}
-    if (!(await confirmAction(`Pre-generation preview: ${preview.eligible} eligible student(s), ${preview.create} new challan(s), ${preview.existing} existing duplicate(s), ${preview.zero} free / zero-fee student(s), expected current-period payable PKR ${preview.payable.toLocaleString("en-PK",{minimumFractionDigits:2})}.${missingText} Existing invoices and payments are preserved.`,{title:"Review challan generation",confirmLabel:"Generate challans"}))) return;
+    if(!generationIds.length){setNotice(`No invoices were generated because all selected students need eligible fee structures.${missingText}`);return;}
+    if (!(await confirmAction(`Pre-generation preview: ${preview.eligible} eligible student(s), ${preview.create} new invoice(s), ${preview.existing} existing duplicate(s), ${preview.zero} free / zero-fee student(s), expected current-period payable PKR ${preview.payable.toLocaleString("en-PK",{minimumFractionDigits:2})}.${missingText} Existing invoices and payments are preserved.`,{title:"Review fee generation",confirmLabel:"Generate invoices"}))) return;
     setBusy(true);
     try {
       const summaries: any[] = []; const failures: string[] = [];
@@ -253,7 +253,7 @@ export default function ChallanWorkspace() {
         const classInfo = options.classes.find((item: any) => String(item._id) === classId);
         for (let offset = 0; offset < classRows.length; offset += 5000) {
           const studentIds = classRows.slice(offset, offset + 5000).map((item) => String(item._id));
-          setProgress(`Generating ${studentIds.length} challans for ${classInfo?.name || "class"}…`);
+          setProgress(`Generating ${studentIds.length} invoices for ${classInfo?.name || "class"}…`);
           try {
             const result = await financeApi.generateBulkChallans({ academicSessionId: form.academicSessionId, classId, month: form.month, sectionId: form.classId === "ALL" ? undefined : form.sectionId || undefined, studentIds });
             summaries.push(result.data);
@@ -263,7 +263,7 @@ export default function ChallanWorkspace() {
       const refreshed = await load();
       const created = summaries.reduce((sum, item) => sum + Number(item.createdCount || 0), 0);
       const duplicates = summaries.reduce((sum, item) => sum + Number(item.existingCount || 0), 0);
-      setNotice(`Generated ${created} challan(s); ${duplicates} already existed. Printing uses saved invoices and creates no payments.${failures.length ? ` ${failures.length} class batch(es) need retry.` : ""}`);
+      setNotice(`Generated ${created} invoice(s); ${duplicates} already existed. Printing uses saved invoices and creates no payments.${failures.length ? ` ${failures.length} class batch(es) need retry.` : ""}`);
       setGeneratedViewAction(created>0);
       if (failures.length) setError(failures.join(" · "));
       const printable = generationIds.map((id) => refreshed?.challans.find((item: any) => String(item.studentId) === id)).filter(Boolean);
@@ -303,8 +303,8 @@ export default function ChallanWorkspace() {
     if (failures.length) {
       setNotice(
         (copiesOverride ?? copiesPerPage) === 3 && !template
-          ? "Some challans do not fit in 3 copies. Switch to 2 copies for these."
-          : `${chosen.length - failures.length} challan(s) rendered. ${failures.length} could not fit this layout; their records and retry layouts are shown below and in the PDF.`,
+          ? "Some invoices do not fit in 3 copies. Switch to 2 copies for these."
+          : `${chosen.length - failures.length} invoice(s) rendered. ${failures.length} could not fit this layout; their records and retry layouts are shown below and in the PDF.`,
       );
     } else setNotice("");
   }
@@ -323,10 +323,10 @@ export default function ChallanWorkspace() {
   }
   async function retryWithSuggestedLayout(failure: any) {
     const challan = lastPrintBatch.find(item => String(item._id) === String(failure.challanId));
-    if (!challan) return setError("That challan is no longer in the current print selection. Refresh the list and retry.");
+    if (!challan) return setError("That invoice is no longer in the current print selection. Refresh the list and retry.");
     setBusy(true); setError("");
     try { await createPrintPreview([challan], failure.suggestedTemplate); }
-    catch (cause:any) { setError(cause?.message || "Could not retry the selected challan."); }
+    catch (cause:any) { setError(cause?.message || "Could not retry the selected invoice."); }
     finally { setBusy(false); }
   }
   async function prepare(individual = false) {
@@ -335,7 +335,7 @@ export default function ChallanWorkspace() {
     const chosen = selectedBills(ids);
     if (!ids.length || chosen.length !== ids.length) {
       setError(
-        "Some selected students have no saved challan for this month/session. Generate missing challans before printing.",
+        "Some selected students have no saved invoice for this month/session. Generate missing invoices before printing.",
       );
       return;
     }
@@ -360,22 +360,22 @@ export default function ChallanWorkspace() {
   async function downloadGeneratedChallan(row:any){
     setError("");setBusy(true);
     try{const response=await financeApi.downloadBulkChallansPdf({challanIds:[String(row._id)],template:getPrintTemplate()});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download=`challan-${row.challanNumber||row._id}.pdf`;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-    catch(error:any){setError(error?.message||"Unable to download this challan.");}finally{setBusy(false);}
+    catch(error:any){setError(error?.message||"Unable to download this invoice.");}finally{setBusy(false);}
   }
   async function downloadGeneratedSelection(){
     if(!selectedGenerated.length||busy)return;
     setBusy(true);setError("");
-    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:selectedGenerated,template:getPrintTemplate()});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download="selected-fee-challans.pdf";anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const failures=response.data.failures||[];setLastPrintBatch(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));setRenderFailures(failures);if(failures.length)setNotice(copiesPerPage===3?"Some challans do not fit in 3 copies. Switch to 2 copies for these.":`${failures.length} challan(s) could not fit the selected print layout; retry options are listed below.`);}
-    catch(error:any){setError(error?.message||"Unable to download selected challans.");}finally{setBusy(false);}
+    try{const response=await financeApi.downloadBulkChallansPdf({challanIds:selectedGenerated,template:getPrintTemplate()});const bytes=Uint8Array.from(atob(response.data.file),(char)=>char.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const anchor=document.createElement("a");anchor.href=url;anchor.download="selected-fee-challans.pdf";anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const failures=response.data.failures||[];setLastPrintBatch(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));setRenderFailures(failures);if(failures.length)setNotice(copiesPerPage===3?"Some invoices do not fit in 3 copies. Switch to 2 copies for these.":`${failures.length} challan(s) could not fit the selected print layout; retry options are listed below.`);}
+    catch(error:any){setError(error?.message||"Unable to download selected invoices.");}finally{setBusy(false);}
   }
   async function selectAllMatchingGenerated(){
     setDirectoryLoading(true);setError("");
     try{const response=await financeApi.getChallanDirectoryIds(directoryFilters);setSelectedGenerated((response.data||[]).map(String));}
-    catch(error:any){setError(error?.message||"Unable to select all challans matching these filters.");}finally{setDirectoryLoading(false);}
+    catch(error:any){setError(error?.message||"Unable to select all invoices matching these filters.");}finally{setDirectoryLoading(false);}
   }
   async function viewGeneratedRow(row:any){setPrintAfterLoad(false);setActiveTab("generated");setError("");setDocuments([]);setPdfUrl("");setPdfReady(false);setBusy(true);try{await createPrintPreview([row]);setTimeout(()=>challanPreviewRoot.current?.scrollIntoView({behavior:"smooth",block:"start"}),100);}catch(error:any){setError(error?.message||"Unable to preview this challan.");}finally{setBusy(false);}}
-  async function printGeneratedRow(row:any){setPrintAfterLoad(true);setActiveTab("generated");setError("");setDocuments([]);setPdfUrl("");setPdfReady(false);setBusy(true);try{await createPrintPreview([row]);}catch(error:any){setPrintAfterLoad(false);setError(error?.message||"Unable to print this challan.");}finally{setBusy(false);}}
-  async function printGeneratedSelection(){if(!selectedGenerated.length||busy)return;setPrintAfterLoad(true);setActiveTab("generated");setDocuments([]);setPdfUrl("");setPdfReady(false);setBusy(true);setError("");try{await createPrintPreview(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));}catch(error:any){setPrintAfterLoad(false);setError(error?.message||"Unable to print selected challans.");}finally{setBusy(false);}}
+  async function printGeneratedRow(row:any){setPrintAfterLoad(true);setActiveTab("generated");setError("");setDocuments([]);setPdfUrl("");setPdfReady(false);setBusy(true);try{await createPrintPreview([row]);}catch(error:any){setPrintAfterLoad(false);setError(error?.message||"Unable to print this invoice.");}finally{setBusy(false);}}
+  async function printGeneratedSelection(){if(!selectedGenerated.length||busy)return;setPrintAfterLoad(true);setActiveTab("generated");setDocuments([]);setPdfUrl("");setPdfReady(false);setBusy(true);setError("");try{await createPrintPreview(selectedGenerated.map(_id=>directoryRows.find(row=>String(row._id)===_id)||({_id})));}catch(error:any){setPrintAfterLoad(false);setError(error?.message||"Unable to print selected invoices.");}finally{setBusy(false);}}
   const categoryOptions: Array<{id:string;name:string}>=Array.from(new Map<string,{id:string;name:string}>((options.classes||[]).filter((item:any)=>item.classCategoryId||item.classCategoryName).map((item:any)=>[String(item.classCategoryId||item.classCategoryName),{id:String(item.classCategoryId||"ALL"),name:item.classCategoryName||item.categoryName||"Category"}])).values());
   const categoryNameCounts=new Map<string,number>();for(const item of categoryOptions)categoryNameCounts.set(item.name,(categoryNameCounts.get(item.name)||0)+1);
   const filteredClasses=(options.classes||[]).filter((item:any)=>directoryFilters.classCategoryId==="ALL"||String(item.classCategoryId)===directoryFilters.classCategoryId);
@@ -403,9 +403,9 @@ export default function ChallanWorkspace() {
           <p className="text-xs font-semibold uppercase tracking-wider text-red-600">
             Finance · Fee collection
           </p>
-          <h1 className="mt-1 text-2xl font-semibold text-neutral-900">Fee challans</h1>
+          <h1 className="mt-1 text-2xl font-semibold text-neutral-900">Fee invoices</h1>
           <p className="mt-1 text-sm text-neutral-500">
-            Individual and class printing · Uses the active School Document Template
+            Generate monthly fee invoices and print them for students
           </p>
         </div>
         <button
@@ -414,7 +414,7 @@ export default function ChallanWorkspace() {
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
         >
           <FileSpreadsheet size={16} className="text-emerald-600" aria-hidden="true" />
-          Bulk Upload Challans
+          Bulk upload invoices
         </button>
       </header>
 
@@ -434,7 +434,7 @@ export default function ChallanWorkspace() {
               : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
           }`}
         >
-          Generated Challans
+          Fee invoices
         </button>
         <button
           type="button"
@@ -447,7 +447,7 @@ export default function ChallanWorkspace() {
               : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
           }`}
         >
-          Generate New Challans
+          Generate monthly fees
         </button>
       </div>
 
@@ -471,7 +471,7 @@ export default function ChallanWorkspace() {
               onClick={viewNewlyGenerated}
               className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 motion-reduce:transition-none"
             >
-              View Generated Challans
+              View Fee invoices
             </button>
           )}
         </div>
@@ -486,7 +486,7 @@ export default function ChallanWorkspace() {
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-neutral-900">Saved challans</h2>
+                <h2 className="text-base font-semibold text-neutral-900">Saved invoices</h2>
                 <p className="mt-0.5 text-xs text-neutral-500">
                   Historical records are loaded from your school’s database. Reprinting does not generate new financial obligations.
                 </p>
@@ -499,7 +499,7 @@ export default function ChallanWorkspace() {
             <div className="space-y-3">
               <label className="block w-full">
                 <span className="mb-1 block text-xs font-medium text-neutral-600">
-                  Search challans
+                  Search invoices
                 </span>
                 <div className="relative">
                   <Search
@@ -510,7 +510,7 @@ export default function ChallanWorkspace() {
                     type="search"
                     value={directoryFilters.search}
                     onChange={(e) => changeDirectoryFilter("search", e.target.value)}
-                    placeholder="Search by roll number, student name, student ID, father name, or challan number"
+                    placeholder="Search by roll number, student name, student ID, father name, or invoice number"
                     className={`${controlClass} pl-9`}
                   />
                 </div>
@@ -794,7 +794,7 @@ export default function ChallanWorkspace() {
                     <th className="w-10 px-3 py-3 align-middle">
                       <input
                         className="h-4 w-4 rounded border-neutral-300 accent-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20"
-                        aria-label="Select all challans on this page"
+                        aria-label="Select all invoices on this page"
                         type="checkbox"
                         checked={
                           directoryRows.length > 0 &&
@@ -888,7 +888,7 @@ export default function ChallanWorkspace() {
                             <ReceiptText className="h-5 w-5" aria-hidden="true" />
                           </span>
                           <p className="text-sm font-medium text-neutral-900">
-                            No generated challans match these filters.
+                            No invoices match these filters.
                           </p>
                           <p className="text-xs text-neutral-500">
                             Try adjusting the search term, fee month, or academic filters above.
@@ -977,7 +977,7 @@ export default function ChallanWorkspace() {
                             <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                title="View challan"
+                                title="View invoice"
                                 aria-label={`View challan ${row.challanNumber}`}
                                 disabled={busy}
                                 onClick={() => void viewGeneratedRow(row)}
@@ -988,7 +988,7 @@ export default function ChallanWorkspace() {
                               </button>
                               <button
                                 type="button"
-                                title="Print challan"
+                                title="Print invoice"
                                 aria-label={`Print challan ${row.challanNumber}`}
                                 disabled={busy}
                                 onClick={() => void printGeneratedRow(row)}
@@ -999,7 +999,7 @@ export default function ChallanWorkspace() {
                               </button>
                               <button
                                 type="button"
-                                title="Download challan PDF"
+                                title="Download invoice PDF"
                                 aria-label={`Download challan ${row.challanNumber}`}
                                 disabled={busy}
                                 onClick={() => void downloadGeneratedChallan(row)}
@@ -1053,8 +1053,8 @@ export default function ChallanWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">
               {copiesPerPage === 3
-                ? "Some challans do not fit in 3 copies. Switch to 2 copies for these."
-                : "Some challans need a larger print cell"}
+                ? "Some invoices do not fit in 3 copies. Switch to 2 copies for these."
+                : "Some invoices need a larger print cell"}
             </h2>
             {copiesPerPage === 3 && (
               <button
@@ -1095,11 +1095,10 @@ export default function ChallanWorkspace() {
         <section className="space-y-5 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
           <div className="border-b border-neutral-200 pb-4">
             <h2 className="text-base font-semibold text-neutral-900">
-              01 · Choose the billing group
+              1 · Who should get fees this month?
             </h2>
             <p className="mt-1 text-sm text-neutral-500">
-              Load a class and month to select students, generate challans or
-              print saved invoices.
+              Pick the class (or the whole school) and month, then choose which students to bill.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -1155,7 +1154,7 @@ export default function ChallanWorkspace() {
             onClick={() => void load()}
             className="inline-flex h-10 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
           >
-            Load class students &amp; saved challans
+            Load students
           </button>
         {progress && (
           <p role="status" className="text-sm">
@@ -1181,7 +1180,7 @@ export default function ChallanWorkspace() {
                   onClick={() => void generate(true)}
                   className="rounded border px-3 py-2 text-sm disabled:opacity-50"
                 >
-                  Generate individual challan
+                  Generate for this student
                 </button>
               )}
               <button
@@ -1235,8 +1234,8 @@ export default function ChallanWorkspace() {
                   </span>
                   <span className="text-xs">
                     {bills.some((b) => String(b.studentId) === s._id)
-                      ? "Saved challan"
-                      : "Not generated"}
+                      ? "Invoice ready"
+                      : "Not billed"}
                   </span>
                 </label>
               ))}
@@ -1248,7 +1247,7 @@ export default function ChallanWorkspace() {
                   onClick={() => void generate()}
                   className="inline-flex h-9 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-50 motion-reduce:transition-none"
                 >
-                  Generate selected ({checked.length})
+                  Generate fees for selected ({checked.length})
                 </button>
               )}
               <div
@@ -1286,7 +1285,7 @@ export default function ChallanWorkspace() {
                 onClick={() => prepare()}
                 className="inline-flex h-9 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
               >
-                Prepare bulk print ({checked.length} students)
+                Print invoices ({checked.length} students)
               </button>
             </div>
           </>
@@ -1307,13 +1306,13 @@ export default function ChallanWorkspace() {
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-50 motion-reduce:transition-none"
               >
                 <Printer size={15} aria-hidden="true" />
-                {pdfReady ? "Print Challan" : "Loading PDF…"}
+                {pdfReady ? "Print invoices" : "Loading PDF…"}
               </button>
               {pdfUrl && (
                 <a
                   className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
                   href={pdfUrl}
-                  download="fee-challans.pdf"
+                  download="fee-invoices.pdf"
                 >
                   <Download size={15} aria-hidden="true" />
                   Download PDF
@@ -1323,7 +1322,7 @@ export default function ChallanWorkspace() {
           </div>
           <iframe
             ref={challanPreviewRoot}
-            title="Active-template fee challan PDF preview"
+            title="Fee invoice PDF preview"
             src={pdfUrl}
             onLoad={() => {
               setPdfReady(true);

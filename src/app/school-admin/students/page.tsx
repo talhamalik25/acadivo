@@ -32,6 +32,7 @@ import {
   Mail,
   MapPin,
   Calendar,
+  Banknote,
 } from "lucide-react";
 import { schoolAdminApi } from "@/lib/schoolAdminApi";
 import { useAuth } from "@/lib/auth-context";
@@ -654,6 +655,15 @@ export default function StudentsPage() {
                         >
                           <Printer className="w-4 h-4" />
                         </button>
+                        {user?.permissions?.includes("fees.collect") && (
+                          <a
+                            href={`${user?.school?.slug ? `/${user.school.slug}` : ""}/finance/collection?collect=${s._id}`}
+                            className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg"
+                            title="Collect fee"
+                          >
+                            <Banknote className="w-4 h-4" />
+                          </a>
+                        )}
                       </div>
                     </td>
                   </tr>
