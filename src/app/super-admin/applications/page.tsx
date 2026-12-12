@@ -25,6 +25,9 @@ export default function ApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [rejectingApp, setRejectingApp] = useState<any | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [approvingApp, setApprovingApp] = useState<any | null>(null);
+  const [approvePlan, setApprovePlan] = useState("");
+  const [approveNotes, setApproveNotes] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   const fetchPending = async () => {
@@ -43,13 +46,25 @@ export default function ApplicationsPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const handleApprove = async (schoolId: string, schoolName: string) => {
+  const openApprove = (app: any) => {
+    setApprovingApp(app);
+    setApprovePlan(app.registrationType === "paid" && app.plan !== "FREE_TRIAL" ? app.plan : "");
+    setApproveNotes("");
+  };
+
+  const handleApproveConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approvingApp) return;
     try {
-      await superAdminApi.approveSchool(schoolId);
-      setNotice(`School '${schoolName}' approved successfully! 14-Day Free Trial activated.`);
+      const res = await superAdminApi.approveSchool(approvingApp._id, {
+        plan: approvePlan || undefined,
+        notes: approveNotes.trim() || undefined,
+      });
+      setNotice(res.message || `School '${approvingApp.name}' approved.`);
+      setApprovingApp(null);
       fetchPending();
     } catch (err: any) {
-      setNotice(err.message || `Could not approve '${schoolName}'. Please try again.`);
+      setNotice(err.message || `Could not approve '${approvingApp.name}'. Please try again.`);
       fetchPending();
     }
   };
@@ -148,11 +163,11 @@ export default function ApplicationsPage() {
               {/* Action Buttons */}
               <div className="flex items-center gap-3 pt-4 border-t border-zinc-100">
                 {app.registrationType === "paid" ? <Link href="/super-admin/payments" className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white">Review Payment</Link> : <button
-                  onClick={() => handleApprove(app._id, app.name)}
+                  onClick={() => openApprove(app)}
                   className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Approve & Start 14-Day Trial</span>
+                  <span>Review & Approve</span>
                 </button>}
                 <button
                   onClick={() => setRejectingApp(app)}
@@ -165,6 +180,38 @@ export default function ApplicationsPage() {
           ))
         )}
       </div>
+
+      {/* APPROVE MODAL */}
+      <Presence show={Boolean(approvingApp)} kind="modal">{approvingApp && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-zinc-200">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="text-base font-bold text-zinc-950">Approve {approvingApp.name}</h3>
+              <button onClick={() => setApprovingApp(null)} className="text-zinc-400 hover:text-zinc-950"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleApproveConfirm} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Subscription plan on approval</label>
+                <select value={approvePlan} onChange={(e) => setApprovePlan(e.target.value)} className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-semibold">
+                  <option value="">14-Day Free Trial (default)</option>
+                  <option value="STARTER">Starter — paid plan, activates immediately</option>
+                  <option value="PROFESSIONAL">Professional — paid plan, activates immediately</option>
+                  <option value="ENTERPRISE">Enterprise — paid plan, activates immediately</option>
+                </select>
+                {approvePlan && <p className="mt-1 text-[11px] text-zinc-500">Approving with a paid plan activates the subscription immediately (marked paid by administrator).</p>}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Internal notes (optional)</label>
+                <textarea rows={2} value={approveNotes} onChange={(e) => setApproveNotes(e.target.value)} placeholder="Visible only to superadmins on the school record" className="w-full p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-1 focus:ring-red-600"/>
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setApprovingApp(null)} className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold rounded-xl">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs">Confirm Approval</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}</Presence>
 
       {/* REJECT MODAL */}
       <Presence show={Boolean(rejectingApp)} kind="modal">{rejectingApp && (

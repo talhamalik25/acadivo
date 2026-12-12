@@ -1,355 +1,366 @@
 "use client";
 import {TableScroll} from "@/components/TableScroll";
-
-
-
-
 import OrganizationAccountControl from "@/components/OrganizationAccountControl";
-import {apiFetch} from "@/lib/api";
-import {Presence} from "@/components/Motion";
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import {
-  Building2,
-  Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Key,
-  Calendar,
-  MoreVertical,
-  Plus,
-  Eye,
-  Edit,
-  ShieldAlert,
-  UserCheck,
-  RefreshCw,
-  X
-} from "lucide-react";
+  Badge, Card, CardHeader, EmptyState, Modal, Pagination, Stat,
+  btnDanger, btnGhost, btnPrimary, inputCls, labelCls, fmtDate, fmtMoney,
+} from "@/components/super-admin/ui";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { PageHeading, LoadingOverview } from "@/components/ProductUI";
+import { Building2, Plus, Search, RefreshCw } from "lucide-react";
 import { superAdminApi } from "@/lib/superAdminApi";
 
+const STATUSES = ["", "TRIAL", "ACTIVE", "PENDING_APPROVAL", "SUSPENDED", "EXPIRED", "TRIAL_EXPIRED", "PAST_DUE", "CANCELLED"];
+const PLANS = ["", "FREE_TRIAL", "STARTER", "PROFESSIONAL", "ENTERPRISE"];
+const emptyCreate = {
+  schoolName: "", schoolEmail: "", schoolPhone: "", schoolAddress: "",
+  studentCountRange: "201-500", teacherCount: 0,
+  adminName: "", adminEmail: "", adminPhone: "", password: "",
+  plan: "STARTER", status: "ACTIVE", billingCycle: "monthly", trialDays: 14,
+  currentPeriodEnd: "", price: "", adminNotes: "",
+};
+const emptyEdit = { name: "", email: "", phone: "", address: "", studentCountRange: "", teacherCount: "", adminNotes: "", logoUrl: "", dateFormat: "" };
+
 export default function SuperAdminSchoolsPage() {
-  const [actionBusy,setActionBusy]=useState(false);
-  const [actionError,setActionError]=useState("");
-  const [catalogue,setCatalogue]=useState<any[]>([]);
   const [schools, setSchools] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [debounced, setDebounced] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
+  const [sort, setSort] = useState("createdAt");
+  const [order, setOrder] = useState("desc");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  // Modal states
-  const [selectedSchool, setSelectedSchool] = useState<any | null>(null);
-  const [modalType, setModalType] = useState<"extendTrial" | "changePlan" | "resetPassword" | "suspend" | null>(null);
-  const [modalInput, setModalInput] = useState<any>({});
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
-
-  const fetchSchools = async () => {
-    setLoading(true);
-    try {
-      const res = await superAdminApi.getAllSchools();
-      if (res?.data) setSchools(res.data);
-    } catch (e:any) { setActionError(e.message||"Unable to load schools. Retry."); } finally {
-      setLoading(false);
-    }
-  };
+  const [modal, setModal] = useState<"create" | "edit" | "subscription" | "delete" | null>(null);
+  const [selected, setSelected] = useState<any | null>(null);
+  const [createForm, setCreateForm] = useState<any>({ ...emptyCreate });
+  const [editForm, setEditForm] = useState({ ...emptyEdit });
+  const [subForm, setSubForm] = useState<Record<string, any>>({});
+  const [credentials, setCredentials] = useState<{ email: string; temporaryPassword: string } | null>(null);
 
   useEffect(() => {
-    fetchSchools();
-    apiFetch("/subscription-payments/plans").then(r=>setCatalogue(r.data)).catch(e=>setActionError(e.message));
-  }, []);
+    const t = setTimeout(() => { setDebounced(search); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  const handleActionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSchool||actionBusy) return;
-    setActionBusy(true);setActionError("");
-
+  const fetchSchools = useCallback(async () => {
+    setLoading(true); setError("");
     try {
-      if (modalType === "extendTrial") {
-        await superAdminApi.extendTrial(selectedSchool._id, parseInt(modalInput.days || 7, 10));
-        setActionNotice(`Trial extended by ${modalInput.days || 7} days for '${selectedSchool.name}'.`);
-      } else if (modalType === "changePlan") {
-        await superAdminApi.updateSubscriptionStatus(selectedSchool._id, selectedSchool.status, modalInput.plan);
-        setActionNotice(`Plan updated to ${modalInput.plan} for '${selectedSchool.name}'.`);
-      } else if (modalType === "suspend") {
-        await apiFetch("/super-admin/schools/"+selectedSchool._id+"/account-status",{method:"PATCH",body:JSON.stringify({status:"DEACTIVATED",expectedRevision:selectedSchool.accountRevision||0})});
-        setActionNotice(`School '${selectedSchool.name}' suspended.`);
-      } else if (modalType === "resetPassword") {
-        const details=await superAdminApi.getSchoolDetails(selectedSchool._id);
-        const admin=details.data.users.find((u:any)=>u.userType==="SCHOOL_ADMIN");
-        if(!admin)throw new Error("No school administrator found.");
-        await apiFetch("/auth/forgot-password",{method:"POST",body:JSON.stringify({email:admin.email})});
-        setActionNotice("Password reset instructions requested. No password was exposed or changed by this action.");
-      }
-      await fetchSchools();setModalType(null);setSelectedSchool(null);
-    } catch (err: any) { setActionError(err.message||"The action could not be completed. Please retry."); }
-    finally {setActionBusy(false);}
-  };
+      const res = await superAdminApi.getAllSchools({
+        search: debounced || undefined, status: statusFilter || undefined, plan: planFilter || undefined,
+        sort, order, page, limit: 15,
+      });
+      const d = res.data || {};
+      setSchools(d.items || []); setTotal(d.total || 0); setPages(d.pages || 1);
+    } catch (e: any) { setError(e.message || "Unable to load schools."); }
+    finally { setLoading(false); }
+  }, [debounced, statusFilter, planFilter, sort, order, page]);
 
-  const filteredSchools = schools.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.email.toLowerCase().includes(search.toLowerCase()) ||
-      s.code.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "ALL" || s.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  useEffect(() => { void fetchSchools(); }, [fetchSchools]);
 
-  return (
-    <div className="space-y-6 pb-12">
-      {actionError&&<p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-zinc-950 tracking-tight">
-            School Directory & Tenant Control
-          </h1>
-          <p className="text-xs text-zinc-500">Manage school statuses, plans, trials, and admin access cross-platform</p>
+  function openCreate() { setCreateForm({ ...emptyCreate }); setModal("create"); setCredentials(null); }
+  function openEdit(s: any) {
+    setSelected(s);
+    setEditForm({
+      name: s.name || "", email: s.email || "", phone: s.phone || "", address: s.address || "",
+      studentCountRange: s.studentCountRange || "", teacherCount: s.teacherCount ?? "",
+      adminNotes: s.adminNotes || "", logoUrl: s.logoUrl || "", dateFormat: s.dateFormat || "",
+    });
+    setModal("edit");
+  }
+  function openSubscription(s: any) {
+    setSelected(s);
+    setSubForm({ plan: s.plan || "STARTER", status: s.status || "ACTIVE", billingCycle: "monthly", currentPeriodEnd: "", price: "", extendDays: "", paymentStatus: "" });
+    setModal("subscription");
+  }
+
+  async function submitCreate(e: React.FormEvent) {
+    e.preventDefault(); if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const payload: any = { ...createForm };
+      payload.teacherCount = Number(payload.teacherCount) || 0;
+      if (payload.price === "") delete payload.price; else payload.price = Number(payload.price);
+      if (payload.currentPeriodEnd === "") delete payload.currentPeriodEnd;
+      if (payload.trialDays === "") delete payload.trialDays;
+      if (!payload.password) delete payload.password;
+      const res = await superAdminApi.createSchool(payload);
+      setCredentials(res.data?.credentials || null);
+      setNotice(res.message || "School created.");
+      if (!credentials) { setModal(null); }
+      await fetchSchools();
+    } catch (err: any) { setError(err.message || "Could not create the school."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitEdit(e: React.FormEvent) {
+    e.preventDefault(); if (!selected || busy) return;
+    setBusy(true); setError("");
+    try {
+      const payload: any = {};
+      for (const [k, v] of Object.entries(editForm)) if (v !== "" && v !== undefined) payload[k] = k === "teacherCount" ? Number(v) : v;
+      const res = await superAdminApi.updateSchool(selected._id, payload);
+      setNotice(res.message || "School updated."); setModal(null); await fetchSchools();
+    } catch (err: any) { setError(err.message || "Could not update the school."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitSubscription(e: React.FormEvent) {
+    e.preventDefault(); if (!selected || busy) return;
+    setBusy(true); setError("");
+    try {
+      const payload: any = {};
+      if (subForm.plan) payload.plan = subForm.plan;
+      if (subForm.status) payload.status = subForm.status;
+      if (subForm.billingCycle) payload.billingCycle = subForm.billingCycle;
+      if (subForm.currentPeriodEnd) payload.currentPeriodEnd = new Date(subForm.currentPeriodEnd).toISOString();
+      if (subForm.price !== "" && subForm.price !== undefined) payload.price = Number(subForm.price);
+      if (subForm.extendDays !== "" && subForm.extendDays !== undefined) payload.extendDays = Number(subForm.extendDays);
+      if (subForm.paymentStatus) payload.paymentStatus = subForm.paymentStatus;
+      const res = await superAdminApi.manageSubscription(selected._id, payload);
+      setNotice(res.message || "Subscription updated."); setModal(null); await fetchSchools();
+    } catch (err: any) { setError(err.message || "Could not update the subscription."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitDelete(e: React.FormEvent) {
+    e.preventDefault(); if (!selected || busy) return;
+    setBusy(true); setError("");
+    try {
+      const res = await superAdminApi.deleteSchool(selected._id);
+      setNotice(res.message || "Application deleted."); setModal(null); await fetchSchools();
+    } catch (err: any) { setError(err.message || "Could not delete the application."); }
+    finally { setBusy(false); }
+  }
+
+  const counts = schools.reduce((acc: any, s) => { acc[s.status] = (acc[s.status] || 0) + 1; return acc; }, {});
+
+  return <div className="space-y-6 pb-12">
+    <PageHeading eyebrow="Tenants" title="School Management" description="Create, edit, subscribe and control every school account on the platform."
+      actions={<button onClick={openCreate} className={btnPrimary + " inline-flex items-center gap-2"}><Plus size={15}/>New School</button>}/>
+
+    {error && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800">{error}</p>}
+    {notice && <p role="status" className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800 flex justify-between items-center">{notice}<button onClick={() => setNotice("")} className="text-xs font-bold">Dismiss</button></p>}
+
+    <section className="grid gap-4 grid-cols-2 md:grid-cols-4">
+      <Stat label="Schools (page)" value={total} hint="matching current filters" />
+      <Stat label="Active" value={counts.ACTIVE || 0} tone="good" />
+      <Stat label="Pending" value={counts.PENDING_APPROVAL || 0} tone="warn" />
+      <Stat label="Suspended" value={(counts.SUSPENDED || 0) + (counts.EXPIRED || 0)} tone="bad" />
+    </section>
+
+    <Card>
+      <CardHeader title="Directory" subtitle={`${total.toLocaleString()} schools`} actions={
+        <button onClick={fetchSchools} className="p-2 bg-zinc-50 border border-zinc-200 rounded-lg hover:bg-zinc-100"><RefreshCw size={15} className={loading ? "animate-spin" : ""}/></button>
+      }/>
+      <div className="flex flex-col lg:flex-row gap-3 border-b border-zinc-100 p-4">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"/>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or code…" className={inputCls + " pl-9"}/>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchSchools}
-            className="p-2.5 bg-white border border-zinc-200 text-zinc-700 hover:text-zinc-950 rounded-xl hover:bg-zinc-50 shadow-xs"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
+        <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className={inputCls + " lg:w-48"}>
+          {STATUSES.map(s => <option key={s} value={s}>{s ? s.replace(/_/g, " ") : "All statuses"}</option>)}
+        </select>
+        <select value={planFilter} onChange={e => { setPlanFilter(e.target.value); setPage(1); }} className={inputCls + " lg:w-44"}>
+          {PLANS.map(p => <option key={p} value={p}>{p ? p.replace(/_/g, " ") : "All plans"}</option>)}
+        </select>
+        <select value={`${sort}:${order}`} onChange={e => { const [s, o] = e.target.value.split(":"); setSort(s); setOrder(o); }} className={inputCls + " lg:w-44"}>
+          <option value="createdAt:desc">Newest first</option>
+          <option value="createdAt:asc">Oldest first</option>
+          <option value="name:asc">Name A–Z</option>
+          <option value="name:desc">Name Z–A</option>
+          <option value="status:asc">Status</option>
+        </select>
       </div>
 
-      {actionNotice && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-xs font-semibold flex items-center justify-between">
-          <span>{actionNotice}</span>
-          <button onClick={() => setActionNotice(null)} className="text-emerald-700 font-bold">Dismiss</button>
-        </div>
-      )}
-
-      {/* Filters Bar */}
-      <div className="bg-white border border-zinc-200 p-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="Search school name, email, or code..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
-          <span className="text-xs text-zinc-500 font-semibold shrink-0">Filter Status:</span>
-          {["ALL", "TRIAL", "ACTIVE", "PENDING_APPROVAL", "SUSPENDED"].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
-                statusFilter === st
-                  ? "bg-zinc-950 text-white"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Schools Table */}
-      <div className="bg-white border border-zinc-200 rounded-2xl shadow-xs overflow-hidden">
+      {loading ? <LoadingOverview label="Loading schools"/> : (
         <div className="overflow-x-auto">
-          <TableScroll><table className="w-full text-left text-xs">
-            <thead className="bg-zinc-950 text-white uppercase text-[10px] font-semibold tracking-wider">
-              <tr>
-                <th className="p-3.5">School Name & Code</th>
-                <th className="p-3.5">Contact Email</th>
-                <th className="p-3.5">Plan</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Scale</th>
-                <th className="p-3.5">Trial / Expiry</th>
-                <th className="p-3.5">Account access</th><th className="p-3.5 text-right">Tenant Actions</th>
-              </tr>
+          <TableScroll><table className="w-full min-w-[960px] text-left text-sm">
+            <thead className="bg-zinc-50 text-[10px] uppercase tracking-wider text-zinc-500">
+              <tr>{["School","Contact","Plan","Status","Account","Subscription","Actions"].map(h => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-zinc-200 text-zinc-800">
-              {filteredSchools.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-zinc-500">
-                    No schools matching criteria.
+            <tbody className="divide-y divide-zinc-100">
+              {schools.length === 0 && <tr><td colSpan={7}><EmptyState title="No schools found" hint="Adjust filters or create a new school account."/></td></tr>}
+              {schools.map(s => (
+                <tr key={s._id} className="hover:bg-zinc-50/60">
+                  <td className="px-4 py-3">
+                    <Link href={`/super-admin/schools/${s._id}`} className="font-bold text-zinc-900 hover:text-red-700">{s.name}</Link>
+                    <p className="text-[11px] font-mono text-zinc-400">{s.code}</p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-zinc-600">{s.email}<p className="text-zinc-400">{s.phone}</p></td>
+                  <td className="px-4 py-3"><Badge value={s.plan}/></td>
+                  <td className="px-4 py-3"><Badge value={s.status}/></td>
+                  <td className="px-4 py-3"><Badge value={s.accountStatus || "ACTIVE"}/></td>
+                  <td className="px-4 py-3 text-xs text-zinc-500">{fmtDate(s.trialEndsAt)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Link href={`/super-admin/schools/${s._id}`} className="px-2 py-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg">View</Link>
+                      <button onClick={() => openEdit(s)} className="px-2 py-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg">Edit</button>
+                      <button onClick={() => openSubscription(s)} className="px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg">Subscription</button>
+                      <OrganizationAccountControl school={s} onChanged={fetchSchools}/>
+                      {s.status === "PENDING_APPROVAL" && (
+                        <button onClick={() => { setSelected(s); setModal("delete"); }} className="px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 bg-red-50/60 border border-red-100 rounded-lg">Delete</button>
+                      )}
+                    </div>
                   </td>
                 </tr>
-              ) : (
-                filteredSchools.map((s) => (
-                  <tr key={s._id} className="hover:bg-zinc-50/80">
-                    <td className="p-3.5">
-                      <div className="font-bold text-zinc-950 text-sm">{s.name}</div>
-                      <div className="text-[11px] font-mono text-zinc-500">Domain: {s.code}.acadivo.com</div>
-                    </td>
-
-                    <td className="p-3.5 font-mono text-zinc-600">{s.email}</td>
-
-                    <td className="p-3.5">
-                      <span className="bg-zinc-100 text-zinc-900 border border-zinc-200 px-2 py-0.5 rounded text-[10px] font-bold">
-                        {s.plan}
-                      </span>
-                    </td>
-
-                    <td className="p-3.5">
-                      <span
-                        className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          s.status === "TRIAL"
-                            ? "bg-amber-100 text-amber-800 border border-amber-200"
-                            : s.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : s.status === "PENDING_APPROVAL"
-                            ? "bg-red-100 text-red-700 border border-red-200"
-                            : "bg-zinc-200 text-zinc-800"
-                        }`}
-                      >
-                        {s.status}
-                      </span>
-                    </td>
-
-                    <td className="p-3.5">
-                      <div className="font-semibold text-zinc-800">{s.studentCountRange || "Not configured"} Students</div>
-                      <div className="text-[10px] text-zinc-500">{s.teacherCount ?? 0} Teachers</div>
-                    </td>
-
-                    <td className="p-3.5 font-mono text-zinc-600">
-                      {s.trialEndsAt ? new Date(s.trialEndsAt).toLocaleDateString() : "N/A"}
-                    </td>
-
-                    <td className="p-3.5"><OrganizationAccountControl school={s} onChanged={fetchSchools}/></td>
-                    <td className="p-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Link
-                          href={`/super-admin/schools/${s._id}`}
-                          className="p-1.5 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 rounded-lg"
-                          title="View Full School Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Link>
-                        
-                        <button
-                          onClick={() => { setSelectedSchool(s); setModalType("extendTrial"); setModalInput({ days: 7 }); }}
-                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[11px] font-semibold"
-                        >
-                          + Trial
-                        </button>
-
-                        <button
-                          onClick={() => { setSelectedSchool(s); setModalType("changePlan"); setModalInput({ plan: s.plan }); }}
-                          className="px-2 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-200 rounded text-[11px] font-semibold"
-                        >
-                          Plan
-                        </button>
-
-                        <button
-                          onClick={() => { setSelectedSchool(s); setModalType("resetPassword"); }}
-                          className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
-                          title="Reset Admin Password"
-                        >
-                          <Key className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          onClick={() => { setSelectedSchool(s); setModalType("suspend"); }}
-                          className="p-1.5 text-zinc-400 hover:text-red-600 rounded-lg"
-                          title="Deactivate organization"
-                        >
-                          <ShieldAlert className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table></TableScroll>
         </div>
-      </div>
+      )}
+      <Pagination page={page} pages={pages} total={total} onPage={setPage} noun="schools"/>
+    </Card>
 
-      {/* MODAL DIALOG FOR ACTIONS */}
-      <Presence show={Boolean(modalType && selectedSchool)} kind="modal">{modalType && selectedSchool && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-6 shadow-2xl border border-zinc-200">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <h3 className="text-base font-bold text-zinc-950">
-                {modalType === "extendTrial" && `Extend Trial for ${selectedSchool.name}`}
-                {modalType === "changePlan" && `Change Plan for ${selectedSchool.name}`}
-                {modalType === "resetPassword" && `Reset Admin Password for ${selectedSchool.name}`}
-                {modalType === "suspend" && `Confirm Suspension of ${selectedSchool.name}`}
-              </h3>
-              <button onClick={() => setModalType(null)} className="text-zinc-400 hover:text-zinc-950">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form aria-label="School account action" onSubmit={handleActionSubmit} className="space-y-4">
-              
-              {modalType === "extendTrial" && (
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Select Days to Add</label>
-                  <select
-                    value={modalInput.days || 7}
-                    onChange={(e) => setModalInput({ ...modalInput, days: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-semibold"
-                  >
-                    <option value={7}>Add 7 Days</option>
-                    <option value={14}>Add 14 Days</option>
-                    <option value={30}>Add 30 Days</option>
-                  </select>
-                </div>
-              )}
-
-              {modalType === "changePlan" && (
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Select SaaS Plan</label>
-                  <select
-                    value={modalInput.plan || selectedSchool.plan}
-                    onChange={(e) => setModalInput({ ...modalInput, plan: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-semibold"
-                  >
-                    {catalogue.map(p=><option value={p.code} key={p.code}>{p.name} (PKR {p.priceMonthlyPKR.toLocaleString()}/mo)</option>)}
-                  </select>
-                </div>
-              )}
-
-              {modalType === "resetPassword" && (
-                <div className="space-y-2">
-                  <p className="text-xs text-zinc-600">
-                    Request password reset instructions for <strong>{selectedSchool.email}</strong>. An expiring reset link will be emailed to the registered school administrator.
-                  </p>
-
-                </div>
-              )}
-
-              {modalType === "suspend" && (
-                <div className="p-3 bg-red-50 text-red-900 border border-red-200 rounded-xl text-xs space-y-1">
-                  <div className="font-bold">Deactivate organization</div>
-                  <p>Deactivation preserves all data and subscription dates. Staff access is restricted; administrator billing remains available.</p>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setModalType(null)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit" disabled={actionBusy}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs"
-                >
-                  {actionBusy?"Saving...":"Confirm Action"}
-                </button>
-              </div>
-            </form>
+    {/* CREATE MODAL */}
+    <Modal open={modal === "create"} onClose={() => setModal(null)} title="Create School Account" subtitle="Manual onboarding — no registration request needed" wide>
+      {credentials ? (
+        <div className="space-y-4">
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-900">
+            <p className="font-bold">School created successfully.</p>
+            <p className="mt-1 text-xs">Share these credentials with the school owner through a secure channel. The temporary password is shown only once.</p>
           </div>
+          <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 text-xs space-y-1 font-mono">
+            <p>Admin email: {credentials.email}</p>
+            <p>Temporary password: <span className="font-bold">{credentials.temporaryPassword}</span></p>
+          </div>
+          <div className="flex justify-end gap-3"><button onClick={() => { setModal(null); setCredentials(null); }} className={btnPrimary}>Done</button></div>
         </div>
-      )}</Presence>
+      ) : (
+        <form onSubmit={submitCreate} className="space-y-5">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2"><label className={labelCls}>School Name *</label><input required className={inputCls} value={createForm.schoolName} onChange={e => setCreateForm({ ...createForm, schoolName: e.target.value })}/></div>
+            <div><label className={labelCls}>School Email *</label><input required type="email" className={inputCls} value={createForm.schoolEmail} onChange={e => setCreateForm({ ...createForm, schoolEmail: e.target.value })}/></div>
+            <div><label className={labelCls}>School Phone *</label><input required className={inputCls} value={createForm.schoolPhone} onChange={e => setCreateForm({ ...createForm, schoolPhone: e.target.value })}/></div>
+            <div className="sm:col-span-2"><label className={labelCls}>Address *</label><input required className={inputCls} value={createForm.schoolAddress} onChange={e => setCreateForm({ ...createForm, schoolAddress: e.target.value })}/></div>
+            <div><label className={labelCls}>Est. Students</label>
+              <select className={inputCls} value={createForm.studentCountRange} onChange={e => setCreateForm({ ...createForm, studentCountRange: e.target.value })}>
+                {["1-200","201-500","501-1000","1000+"].map(v => <option key={v}>{v}</option>)}
+              </select>
+            </div>
+            <div><label className={labelCls}>Teachers</label><input type="number" min={0} className={inputCls} value={createForm.teacherCount} onChange={e => setCreateForm({ ...createForm, teacherCount: e.target.value })}/></div>
+          </div>
+          <div className="border-t border-zinc-100 pt-4">
+            <p className="text-xs font-bold text-zinc-700 mb-3">School Owner / Admin</p>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div><label className={labelCls}>Full Name *</label><input required className={inputCls} value={createForm.adminName} onChange={e => setCreateForm({ ...createForm, adminName: e.target.value })}/></div>
+              <div><label className={labelCls}>Email *</label><input required type="email" className={inputCls} value={createForm.adminEmail} onChange={e => setCreateForm({ ...createForm, adminEmail: e.target.value })}/></div>
+              <div><label className={labelCls}>Phone</label><input className={inputCls} value={createForm.adminPhone} onChange={e => setCreateForm({ ...createForm, adminPhone: e.target.value })}/></div>
+              <div><label className={labelCls}>Password (min 12 — blank = auto-generate)</label><input type="text" className={inputCls} value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} placeholder="Leave blank to generate"/></div>
+            </div>
+          </div>
+          <div className="border-t border-zinc-100 pt-4">
+            <p className="text-xs font-bold text-zinc-700 mb-3">Subscription</p>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div><label className={labelCls}>Plan</label>
+                <select className={inputCls} value={createForm.plan} onChange={e => setCreateForm({ ...createForm, plan: e.target.value })}>
+                  {["STARTER","PROFESSIONAL","ENTERPRISE"].map(p => <option key={p}>{p}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Status</label>
+                <select className={inputCls} value={createForm.status} onChange={e => setCreateForm({ ...createForm, status: e.target.value })}>
+                  {["ACTIVE","TRIAL","SUSPENDED","EXPIRED","PENDING_APPROVAL"].map(s => <option key={s} value={s}>{s.replace(/_/g," ")}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Billing</label>
+                <select className={inputCls} value={createForm.billingCycle} onChange={e => setCreateForm({ ...createForm, billingCycle: e.target.value })}>
+                  <option value="monthly">Monthly</option><option value="annual">Annual</option>
+                </select>
+              </div>
+              {createForm.status === "TRIAL" && <div><label className={labelCls}>Trial days</label><input type="number" min={1} max={365} className={inputCls} value={createForm.trialDays} onChange={e => setCreateForm({ ...createForm, trialDays: e.target.value })}/></div>}
+              {createForm.status !== "TRIAL" && createForm.status !== "PENDING_APPROVAL" && <div><label className={labelCls}>Expiry date (optional)</label><input type="date" className={inputCls} value={createForm.currentPeriodEnd} onChange={e => setCreateForm({ ...createForm, currentPeriodEnd: e.target.value })}/></div>}
+              <div><label className={labelCls}>Custom price/mo (optional)</label><input type="number" min={0} className={inputCls} value={createForm.price} onChange={e => setCreateForm({ ...createForm, price: e.target.value })} placeholder="Plan default"/></div>
+            </div>
+          </div>
+          <div><label className={labelCls}>Internal notes</label><textarea rows={2} className={inputCls} value={createForm.adminNotes} onChange={e => setCreateForm({ ...createForm, adminNotes: e.target.value })} placeholder="Visible only to superadmins"/></div>
+          <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100">
+            <button type="button" onClick={() => setModal(null)} className={btnGhost}>Cancel</button>
+            <button type="submit" disabled={busy} className={btnPrimary}>{busy ? "Creating…" : "Create School"}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
 
-    </div>
-  );
+    {/* EDIT MODAL */}
+    <Modal open={modal === "edit" && !!selected} onClose={() => setModal(null)} title={`Edit ${selected?.name || "School"}`} subtitle="Profile and contact details">
+      <form onSubmit={submitEdit} className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2"><label className={labelCls}>School Name</label><input className={inputCls} value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></div>
+          <div><label className={labelCls}>Email</label><input type="email" className={inputCls} value={editForm.email} onChange={e => setEditForm({ ...editForm, email: e.target.value })}/></div>
+          <div><label className={labelCls}>Phone</label><input className={inputCls} value={editForm.phone} onChange={e => setEditForm({ ...editForm, phone: e.target.value })}/></div>
+          <div className="sm:col-span-2"><label className={labelCls}>Address</label><input className={inputCls} value={editForm.address} onChange={e => setEditForm({ ...editForm, address: e.target.value })}/></div>
+          <div><label className={labelCls}>Student range</label>
+            <select className={inputCls} value={editForm.studentCountRange} onChange={e => setEditForm({ ...editForm, studentCountRange: e.target.value })}>
+              <option value="">—</option>{["1-200","201-500","501-1000","1000+"].map(v => <option key={v}>{v}</option>)}
+            </select>
+          </div>
+          <div><label className={labelCls}>Teachers</label><input type="number" min={0} className={inputCls} value={editForm.teacherCount} onChange={e => setEditForm({ ...editForm, teacherCount: e.target.value })}/></div>
+          <div className="sm:col-span-2"><label className={labelCls}>Logo URL</label><input className={inputCls} value={editForm.logoUrl} onChange={e => setEditForm({ ...editForm, logoUrl: e.target.value })}/></div>
+        </div>
+        <div><label className={labelCls}>Internal notes</label><textarea rows={2} className={inputCls} value={editForm.adminNotes} onChange={e => setEditForm({ ...editForm, adminNotes: e.target.value })}/></div>
+        <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100">
+          <button type="button" onClick={() => setModal(null)} className={btnGhost}>Cancel</button>
+          <button type="submit" disabled={busy} className={btnPrimary}>{busy ? "Saving…" : "Save Changes"}</button>
+        </div>
+      </form>
+    </Modal>
+
+    {/* SUBSCRIPTION MODAL */}
+    <Modal open={modal === "subscription" && !!selected} onClose={() => setModal(null)} title={`Subscription — ${selected?.name || ""}`} subtitle="Plan, status, billing and expiry. Changes apply immediately and are audit-logged." wide>
+      <form onSubmit={submitSubscription} className="space-y-4">
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div><label className={labelCls}>Plan</label>
+            <select className={inputCls} value={subForm.plan} onChange={e => setSubForm({ ...subForm, plan: e.target.value })}>
+              {PLANS.filter(Boolean).map(p => <option key={p} value={p}>{p.replace(/_/g," ")}</option>)}
+            </select>
+          </div>
+          <div><label className={labelCls}>Status</label>
+            <select className={inputCls} value={subForm.status} onChange={e => setSubForm({ ...subForm, status: e.target.value })}>
+              {STATUSES.filter(Boolean).map(s => <option key={s} value={s}>{s.replace(/_/g," ")}</option>)}
+            </select>
+          </div>
+          <div><label className={labelCls}>Billing cycle</label>
+            <select className={inputCls} value={subForm.billingCycle} onChange={e => setSubForm({ ...subForm, billingCycle: e.target.value })}>
+              <option value="monthly">Monthly</option><option value="annual">Annual</option>
+            </select>
+          </div>
+          <div><label className={labelCls}>Custom price / mo</label><input type="number" min={0} className={inputCls} value={subForm.price} onChange={e => setSubForm({ ...subForm, price: e.target.value })} placeholder="Plan default"/></div>
+          <div><label className={labelCls}>Extend by days</label><input type="number" min={1} max={3650} className={inputCls} value={subForm.extendDays} onChange={e => setSubForm({ ...subForm, extendDays: e.target.value })} placeholder="e.g. 30"/></div>
+          <div><label className={labelCls}>Payment status</label>
+            <select className={inputCls} value={subForm.paymentStatus} onChange={e => setSubForm({ ...subForm, paymentStatus: e.target.value })}>
+              <option value="">— keep —</option><option value="PAID">Paid</option><option value="UNPAID">Unpaid</option><option value="FAILED">Failed</option>
+            </select>
+          </div>
+          <div className="sm:col-span-3"><label className={labelCls}>Custom expiry date (leave blank to keep current)</label><input type="date" className={inputCls} value={subForm.currentPeriodEnd} onChange={e => setSubForm({ ...subForm, currentPeriodEnd: e.target.value })}/></div>
+        </div>
+        <p className="text-[11px] text-zinc-400">Plan changes update feature access and capacity limits immediately. School data is never touched.</p>
+        <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100">
+          <button type="button" onClick={() => setModal(null)} className={btnGhost}>Cancel</button>
+          <button type="submit" disabled={busy} className={btnPrimary}>{busy ? "Applying…" : "Apply Changes"}</button>
+        </div>
+      </form>
+    </Modal>
+
+    {/* DELETE MODAL */}
+    <Modal open={modal === "delete" && !!selected} onClose={() => setModal(null)} title="Delete Pending Application" subtitle="This permanently removes the application">
+      <form onSubmit={submitDelete} className="space-y-4">
+        <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-xs text-red-900 space-y-1">
+          <p className="font-bold">{selected?.name}</p>
+          <p>This deletes the school record, its admin user and subscription. Only unapproved (PENDING) applications can be deleted — reviewed schools can only be deactivated.</p>
+        </div>
+        <div className="flex justify-end gap-3">
+          <button type="button" onClick={() => setModal(null)} className={btnGhost}>Cancel</button>
+          <button type="submit" disabled={busy} className={btnDanger}>{busy ? "Deleting…" : "Delete Application"}</button>
+        </div>
+      </form>
+    </Modal>
+  </div>;
 }

@@ -1,114 +1,85 @@
 "use client";
 import {TableScroll} from "@/components/TableScroll";
-
-
-
-
-import { useEffect, useState } from "react";
-import { ShieldAlert, Clock, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Card, CardHeader, EmptyState, Pagination, inputCls } from "@/components/super-admin/ui";
+import { PageHeading, LoadingOverview } from "@/components/ProductUI";
+import { useCallback, useEffect, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
 import { superAdminApi } from "@/lib/superAdminApi";
+
+const ACTIONS = ["", "SCHOOL_CREATED_MANUALLY", "SCHOOL_UPDATED", "SCHOOL_DELETED", "SCHOOL_APPROVED", "SCHOOL_REJECTED", "ORGANIZATION_ACTIVE", "ORGANIZATION_DEACTIVATED", "SUBSCRIPTION_MANAGED", "SUBSCRIPTION_STATUS_UPDATED", "PLAN_UPDATED", "TRIAL_EXTENDED", "PASSWORD_RESET_BY_ADMIN"];
+
+function prettyAction(a: string) { return a.replace(/_/g, " "); }
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [actionFilter, setActionFilter] = useState("");
   const [loading, setLoading] = useState(true);
-
-  const fetchLogs = async () => {
-    setLoading(true);
-    try {
-      const res = await superAdminApi.getAuditLogs();
-      if (res?.data) setLogs(res.data);
-    } catch (e) { console.error("Unable to load audit logs:", e); setLogs([]); } finally {
-      setLoading(false);
-    }
-  };
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchLogs();
-  }, []);
+    const t = setTimeout(() => { setDebounced(search); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  const filteredLogs = logs.filter((l) => {
-    const term = search.toLowerCase();
-    return (
-      l.action.toLowerCase().includes(term) ||
-      l.actorName.toLowerCase().includes(term) ||
-      l.actorEmail.toLowerCase().includes(term) ||
-      (l.schoolName && l.schoolName.toLowerCase().includes(term))
-    );
-  });
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const res = await superAdminApi.getAuditLogs({
+        search: debounced || undefined, action: actionFilter || undefined, page, limit: 25,
+      });
+      const d = res.data || {};
+      setLogs(d.items || []); setTotal(d.total || 0); setPages(d.pages || 1);
+    } catch (e: any) { setError(e.message || "Unable to load audit logs."); setLogs([]); }
+    finally { setLoading(false); }
+  }, [debounced, actionFilter, page]);
 
-  return (
-    <div className="space-y-6 pb-12">
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-zinc-950 tracking-tight">
-            Platform Security Audit Logs
-          </h1>
-          <p className="text-xs text-zinc-500">Immutable record of administrative actions, school approvals, and system state changes</p>
+  useEffect(() => { void load(); }, [load]);
+
+  return <div className="space-y-6 pb-12">
+    <PageHeading eyebrow="Security" title="Audit Log" description="Immutable record of every administrative action — who, what, when, and what changed."
+      actions={<button onClick={load} className="p-2.5 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""}/></button>}/>
+
+    {error && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800">{error}</p>}
+
+    <Card>
+      <CardHeader title="Platform Activity" subtitle={`${total.toLocaleString()} entries`} />
+      <div className="flex flex-col sm:flex-row gap-3 border-b border-zinc-100 p-4">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"/>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search action, actor, school or resource…" className={inputCls + " pl-9"}/>
         </div>
-        <button
-          onClick={fetchLogs}
-          className="p-2.5 bg-white border border-zinc-200 text-zinc-700 hover:text-zinc-950 rounded-xl hover:bg-zinc-50 shadow-xs"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        <select value={actionFilter} onChange={e => { setActionFilter(e.target.value); setPage(1); }} className={inputCls + " sm:w-64"}>
+          {ACTIONS.map(a => <option key={a} value={a}>{a ? prettyAction(a) : "All actions"}</option>)}
+        </select>
       </div>
 
-      {/* Search Bar */}
-      <div className="bg-white border border-zinc-200 p-4 rounded-2xl shadow-xs">
-        <div className="relative w-full sm:w-96">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="Search action, actor, or school name..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
-          />
-        </div>
-      </div>
-
-      {/* Audit Logs Table */}
-      <div className="bg-white border border-zinc-200 rounded-2xl shadow-xs overflow-hidden">
+      {loading ? <LoadingOverview label="Loading audit logs"/> : (
         <div className="overflow-x-auto">
-          <TableScroll><table className="w-full text-left text-xs">
-            <thead className="bg-zinc-950 text-white uppercase text-[10px] font-semibold tracking-wider">
-              <tr>
-                <th className="p-3.5">Timestamp</th>
-                <th className="p-3.5">Actor (Operator)</th>
-                <th className="p-3.5">Action Code</th>
-                <th className="p-3.5">Target School</th>
-                <th className="p-3.5">Details</th>
-                <th className="p-3.5 font-mono">IP Address</th>
-              </tr>
+          <TableScroll><table className="w-full min-w-[860px] text-left text-sm">
+            <thead className="bg-zinc-50 text-[10px] uppercase tracking-wider text-zinc-500">
+              <tr>{["When","Action","Actor","School","Details"].map(h => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-zinc-200 text-zinc-800">
-              {filteredLogs.map((log) => (
-                <tr key={log._id} className="hover:bg-zinc-50 font-sans">
-                  <td className="p-3.5 font-mono text-zinc-500">
-                    {new Date(log.createdAt).toLocaleString()}
-                  </td>
-                  <td className="p-3.5">
-                    <div className="font-bold text-zinc-950">{log.actorName}</div>
-                    <div className="text-[10px] text-zinc-500 font-mono">{log.actorEmail}</div>
-                  </td>
-                  <td className="p-3.5">
-                    <span className="bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded font-mono font-bold text-[10px]">
-                      {log.action}
-                    </span>
-                  </td>
-                  <td className="p-3.5 font-semibold text-zinc-900">{log.schoolName || "Global Platform"}</td>
-                  <td className="p-3.5 text-zinc-600 max-w-xs leading-relaxed">{log.details || "N/A"}</td>
-                  <td className="p-3.5 font-mono text-zinc-500">{log.ipAddress || "127.0.0.1"}</td>
+            <tbody className="divide-y divide-zinc-100">
+              {logs.length === 0 && <tr><td colSpan={5}><EmptyState title="No audit entries" hint="Administrative actions will appear here."/></td></tr>}
+              {logs.map((l: any) => (
+                <tr key={l._id} className="hover:bg-zinc-50/60 align-top">
+                  <td className="px-4 py-3 text-xs text-zinc-500 whitespace-nowrap">{l.createdAt ? new Date(l.createdAt).toLocaleString() : "—"}</td>
+                  <td className="px-4 py-3"><span className="text-xs font-bold text-zinc-800">{prettyAction(l.action)}</span></td>
+                  <td className="px-4 py-3 text-xs text-zinc-600">{l.actorName}<p className="text-[10px] text-zinc-400">{l.actorEmail}</p></td>
+                  <td className="px-4 py-3 text-xs text-zinc-600">{l.schoolName || <span className="text-zinc-400">—</span>}</td>
+                  <td className="px-4 py-3 text-[11px] text-zinc-500 max-w-xs truncate" title={l.details}>{l.details || l.resource}</td>
                 </tr>
               ))}
             </tbody>
           </table></TableScroll>
         </div>
-      </div>
-
-    </div>
-  );
+      )}
+      <Pagination page={page} pages={pages} total={total} onPage={setPage} noun="entries"/>
+    </Card>
+  </div>;
 }
