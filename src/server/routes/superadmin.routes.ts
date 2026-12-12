@@ -16,6 +16,7 @@ import {
   UpdateSchoolSchema,
   ManageSubscriptionSchema,
   UpsertPlanSchema,
+  UpdateUserEmailSchema,
 } from "../validators/superadmin.validator";
 
 const router = Router();
@@ -38,6 +39,7 @@ router.post("/schools/:schoolId/subscription", validate(ManageSubscriptionSchema
 router.post("/plans", validate(UpsertPlanSchema), SuperAdminController.upsertPlan);
 router.get("/schools/:schoolId", SuperAdminController.getSchoolDetails);
 router.get("/all-users", SuperAdminController.getAllUsers);
+router.patch("/users/:userId/email", validate(UpdateUserEmailSchema), SuperAdminController.updateUserEmail);
 router.get("/audit-logs", SuperAdminController.getAuditLogs);
 router.get("/plans", SuperAdminController.getPlans);
 router.get("/analytics", SuperAdminController.getAnalytics);

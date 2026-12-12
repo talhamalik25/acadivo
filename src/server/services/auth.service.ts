@@ -241,6 +241,19 @@ export class AuthService {
     });
   }
 
+  static async changeEmail(userId: string, currentPassword: string, newEmail: string) {
+    return withoutBranchScope(async () => {
+      const user = await User.findById(userId).select("+passwordHash email");
+      if (!user || !await comparePassword(currentPassword, user.passwordHash)) throw { statusCode: 400, message: "Current password is incorrect." };
+      const email = newEmail.toLowerCase();
+      if (email === user.email) throw { statusCode: 400, message: "This is already your account email." };
+      if (await User.exists({ email })) throw { statusCode: 409, message: "Another account already uses this email address." };
+      const updated = await User.findOneAndUpdate({ _id: userId, email: user.email }, { $set: { email } });
+      if (!updated) throw { statusCode: 409, message: "Account changed. Sign in and try again." };
+      return { message: `Account email updated to ${email}. Use it the next time you sign in.` };
+    });
+  }
+
   static async logout(userId: string) {
     await withoutBranchScope(() => User.findByIdAndUpdate(userId, { $unset: { refreshTokenHash: 1 }, $inc: { tokenVersion: 1 } }).exec());
     return { message: "Logged out successfully." };

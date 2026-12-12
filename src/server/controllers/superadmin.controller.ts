@@ -93,6 +93,16 @@ export class SuperAdminController {
     }
   }
 
+  static async updateUserEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = { name: req.user?.email || "Super Admin", email: req.user?.email || "admin@acadivo.com" };
+      const result = await SuperAdminService.updateUserEmail(req.params.userId as string, req.body.email, actor);
+      return sendSuccess(res, result, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async getSubscriptions(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await SuperAdminService.getSubscriptions({

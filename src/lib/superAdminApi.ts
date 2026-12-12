@@ -50,6 +50,8 @@ export const superAdminApi = {
       method: "POST",
       body: JSON.stringify({ userId, newPassword }),
     }),
+  updateUserEmail: (userId: string, email: string) =>
+    apiFetch(`/super-admin/users/${userId}/email`, { method: "PATCH", body: JSON.stringify({ email }) }),
   getAllUsers: (params: { search?: string; schoolId?: string; role?: string; status?: string; page?: number; limit?: number } = {}) =>
     apiFetch("/super-admin/all-users" + qs(params)),
   getAuditLogs: (params: { search?: string; action?: string; schoolId?: string; page?: number; limit?: number } = {}) =>

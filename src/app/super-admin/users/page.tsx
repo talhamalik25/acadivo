@@ -1,6 +1,6 @@
 "use client";
 import {TableScroll} from "@/components/TableScroll";
-import { Card, CardHeader, EmptyState, Pagination, Badge, btnPrimary, inputCls } from "@/components/super-admin/ui";
+import { Card, CardHeader, EmptyState, Modal, Pagination, Badge, btnGhost, btnPrimary, inputCls, labelCls } from "@/components/super-admin/ui";
 import { PageHeading, LoadingOverview } from "@/components/ProductUI";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Search, Key } from "lucide-react";
@@ -21,6 +21,9 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [emailTarget, setEmailTarget] = useState<any | null>(null);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => { setDebounced(search); setPage(1); }, 350);
@@ -50,6 +53,19 @@ export default function UsersPage() {
     } catch (err: any) {
       setError(err.message || `Could not reset the password for ${email}.`);
     }
+  };
+
+  const submitEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailTarget || emailBusy) return;
+    setEmailBusy(true); setError("");
+    try {
+      const res = await superAdminApi.updateUserEmail(emailTarget._id, newEmail);
+      setNotice(res.message || "Email updated.");
+      setEmailTarget(null); setNewEmail("");
+      await load();
+    } catch (err: any) { setError(err.message || "Could not update the email."); }
+    finally { setEmailBusy(false); }
   };
 
   return <div className="space-y-6 pb-12">
@@ -93,11 +109,14 @@ export default function UsersPage() {
                   <td className="px-4 py-3"><Badge value={u.status}/></td>
                   <td className="px-4 py-3 text-xs text-zinc-500">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
                   <td className="px-4 py-3">
-                    {u.userType !== "SUPER_ADMIN" && (
-                      <button onClick={() => void handleResetPassword(u._id, u.email)} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg">
-                        <Key size={12}/>Reset password
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {u.userType !== "SUPER_ADMIN" && (
+                        <button onClick={() => void handleResetPassword(u._id, u.email)} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg">
+                          <Key size={12}/>Reset password
+                        </button>
+                      )}
+                      <button onClick={() => { setEmailTarget(u); setNewEmail(""); }} className="px-2.5 py-1 text-[11px] font-semibold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 rounded-lg">Edit email</button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -107,5 +126,16 @@ export default function UsersPage() {
       )}
       <Pagination page={page} pages={pages} total={total} onPage={setPage} noun="users"/>
     </Card>
+
+    <Modal open={!!emailTarget} onClose={() => setEmailTarget(null)} title="Change user email" subtitle={emailTarget ? `${emailTarget.name} · currently ${emailTarget.email}` : ""}>
+      <form onSubmit={submitEmail} className="space-y-4">
+        <div><label className={labelCls}>New email address</label><input required type="email" className={inputCls} value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="user@example.com"/></div>
+        <p className="text-[11px] text-zinc-400">The user signs in with the new email from their next login. Existing sessions stay valid. This action is audit-logged.</p>
+        <div className="flex justify-end gap-3 pt-2 border-t border-zinc-100">
+          <button type="button" onClick={() => setEmailTarget(null)} className={btnGhost}>Cancel</button>
+          <button type="submit" disabled={emailBusy} className={btnPrimary}>{emailBusy ? "Saving…" : "Update Email"}</button>
+        </div>
+      </form>
+    </Modal>
   </div>;
 }

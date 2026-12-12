@@ -6,6 +6,7 @@ import { AttendanceSetup } from "./StaffAttendanceWorkspace";
 import { SubscriptionWarning } from "./SubscriptionOverview";
 import { canManageSchoolBilling } from "@/lib/billing-access";
 import ChangePassword from "./ChangePassword";
+import ChangeEmail from "./ChangeEmail";
 import BranchSwitcher from "./BranchSwitcher";
 import { routeFeature } from "@/lib/plan-features";
 
@@ -60,6 +61,7 @@ export default function PortalShell({
       ? "/" + user.school.slug + "/" + config.scoped
       : config.root;
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [railTooltip, setRailTooltip] = useState<{ label: string; top: number } | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
@@ -844,6 +846,15 @@ export default function PortalShell({
                 Change password
               </button>
               <button
+                onClick={() => {
+                  setMenu(null);
+                  setEmailOpen(true);
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+              >
+                Change email
+              </button>
+              <button
                 onClick={() => void logout()}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
               >
@@ -934,6 +945,9 @@ export default function PortalShell({
       </div>
       <Presence show={passwordOpen} kind="modal">
         <ChangePassword onClose={() => setPasswordOpen(false)} />
+      </Presence>
+      <Presence show={emailOpen} kind="modal">
+        <ChangeEmail currentEmail={user?.email} onClose={() => setEmailOpen(false)} />
       </Presence>
       <ScreenshotPrivacy />
       {sidebarCollapsed && railTooltip && (

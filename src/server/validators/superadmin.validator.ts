@@ -72,6 +72,10 @@ export const ManageSubscriptionSchema = z.object({
   paymentStatus: z.enum(["UNPAID", "PAID", "FAILED"]).optional(),
 }).strict().refine((v) => Object.keys(v).length > 0, { message: "Provide at least one subscription change." });
 
+export const UpdateUserEmailSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(254),
+});
+
 export const UpsertPlanSchema = z.object({
   code: z.nativeEnum(SubscriptionPlan),
   name: z.string().trim().min(2).max(120),

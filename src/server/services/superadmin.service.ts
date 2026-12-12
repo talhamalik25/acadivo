@@ -578,6 +578,24 @@ export class SuperAdminService {
     return plan;
   }
 
+  static async updateUserEmail(userId: string, email: string, actor: any) {
+    const normalized = email.toLowerCase();
+    const user = await User.findById(userId);
+    if (!user) throw { statusCode: 404, message: "User not found." };
+    if (user.email === normalized) throw { statusCode: 400, message: "This is already the user's email." };
+    if (await User.exists({ email: normalized })) throw { statusCode: 409, message: "Another account already uses this email." };
+    const previousEmail = user.email;
+    user.email = normalized;
+    await user.save();
+    await this.logAudit({
+      actorName: actor.name || "Super Admin", actorEmail: actor.email, actorRole: "SUPER_ADMIN",
+      action: "USER_EMAIL_CHANGED", schoolName: (user.schoolId as any)?.name, schoolId: user.schoolId,
+      resource: `User:${user._id}`,
+      details: JSON.stringify({ previousEmail, newEmail: normalized }),
+    });
+    return { userId: user._id, email: normalized, message: `Email updated to ${normalized}.` };
+  }
+
   static async getPlatformAnalytics(period = "month") {
     return platformAnalytics(period);
   }
