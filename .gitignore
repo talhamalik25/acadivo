@@ -82,3 +82,6 @@ next-env.d.ts
 /artifacts/report-real-account/
 
 /artifacts/product-launch/private/
+
+# Database backups may contain student records — never commit.
+/backups/
