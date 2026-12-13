@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ShieldCheck, Lock, User, Building2, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import PublicLogo from "@/components/PublicLogo";
-import {ProductFrame} from "@/components/Marketing";
+import LoginDashboardMockup from "@/components/LoginDashboardMockup";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE } from "@/lib/api";
 
@@ -106,7 +106,7 @@ export default function LoginPage() {
       <aside className="m-login-visual">
         <div className="m-login-brand"><Link href="/" aria-label="Acadivo home"><PublicLogo className="w-40"/></Link><span><span className="ac-login-status-dot"/>Your school workspace</span></div>
         <div className="m-login-story"><p className="m-eyebrow">ONE SCHOOL. CONNECTED.</p><h2>Less administration.<br/><em>More possibility.</em></h2><p>A focused workspace for the people who keep your school moving. Pick up right where you left off.</p></div>
-        <div className="ac-login-preview"><div className="ac-login-preview-label"><span>INSIDE ACADIVO</span><span>School administration</span></div><ProductFrame image="school-admin.jpg" label="School administration" priority/></div>
+        <div className="ac-login-preview"><div className="ac-login-preview-label"><span>INSIDE ACADIVO</span><span>School administration</span></div><LoginDashboardMockup/></div>
         <div className="ac-login-modules"><span>Student records</span><span>Attendance</span><span>Fees & examinations</span></div>
         <div className="m-login-trust"><ShieldCheck size={18}/><p>The right access for every role.<span>Your school’s permissions determine the records you can view.</span></p></div>
       </aside>

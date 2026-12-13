@@ -9,7 +9,7 @@
 .marketing-site .ac-login-page .m-login-brand>a>span{width:140px}
 .marketing-site .ac-login-page .m-login-brand>span{display:flex;align-items:center;gap:7px;color:#cbd0d8;font-size:10px;max-width:none;text-align:left}
 .marketing-site .ac-login-status-dot{width:5px;height:5px;border-radius:50%;background:#ff636a;flex-shrink:0}
-.marketing-site .ac-login-page .m-login-story{margin:45px 0 27px}
+.marketing-site .ac-login-page .m-login-story{margin:32px 0 24px}
 .marketing-site .ac-login-page .m-login-story .m-eyebrow{color:#ff979c;font-size:10px;letter-spacing:1.6px;margin:0 0 17px}
 .marketing-site .ac-login-page .m-login-story h2{font-size:clamp(32px,3.1vw,42px);line-height:1.12;letter-spacing:-1.6px;color:#fff;margin:0}
 .marketing-site .ac-login-page .m-login-story h2 em{display:block;font-style:normal;color:#ff777f}
@@ -20,6 +20,30 @@
 .marketing-site .ac-login-preview-label>span:first-child{font-weight:600;color:#ff9da2}
 .marketing-site .ac-login-page .ac-login-preview .m-product-frame{width:100%;margin:0;transform:none;border:0;border-radius:4px 4px 0 0;box-shadow:none;background:white;overflow:hidden}
 .marketing-site .ac-login-preview .m-frame-bar,.marketing-site .ac-login-preview figcaption{display:none}
+.marketing-site .ac-login-mock{display:flex;flex-direction:column;background:#f4f5f7;border-radius:4px;overflow:hidden;min-height:280px}
+.marketing-site .ac-login-mock-bar{display:flex;align-items:center;gap:14px;padding:10px 14px;background:#eceef1;border-bottom:1px solid #dfe3e8}
+.marketing-site .ac-login-mock-dots{display:flex;gap:5px}
+.marketing-site .ac-login-mock-dots i{width:7px;height:7px;border-radius:50%;background:#c6ccd4}
+.marketing-site .ac-login-mock-dots i:first-child{background:#e0000b}
+.marketing-site .ac-login-mock-url{font-size:10px;color:#8a919c;letter-spacing:.02em}
+.marketing-site .ac-login-mock-body{display:flex;flex:1;min-height:0}
+.marketing-site .ac-login-mock-side{display:flex;flex-direction:column;align-items:center;gap:12px;width:52px;padding:14px 0;background:#e4e7eb;border-right:1px solid #d5d9df}
+.marketing-site .ac-login-mock-logo{width:22px;height:22px;border-radius:6px;background:#e0000b;margin-bottom:6px}
+.marketing-site .ac-login-mock-nav{width:22px;height:8px;border-radius:4px;background:#c3c9d1}
+.marketing-site .ac-login-mock-nav.is-active{background:#e0000b;width:26px}
+.marketing-site .ac-login-mock-main{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.marketing-site .ac-login-mock-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.marketing-site .ac-login-mock-tile{background:#fff;border:1px solid #e1e4e9;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.marketing-site .ac-login-mock-tile-bar{height:6px;width:70%;border-radius:3px;background:#dfe3e8}
+.marketing-site .ac-login-mock-tile-num{height:12px;width:55%;border-radius:4px;background:#cfd5dc}
+.marketing-site .ac-login-mock-tile-num.is-accent{background:#e0000b}
+.marketing-site .ac-login-mock-rows{display:flex;flex-direction:column;gap:8px;flex:1}
+.marketing-site .ac-login-mock-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e1e4e9;border-radius:8px;padding:9px 12px}
+.marketing-site .ac-login-mock-avatar{width:26px;height:26px;border-radius:50%;background:#dfe3e8;flex-shrink:0}
+.marketing-site .ac-login-mock-line{height:6px;border-radius:3px;background:#e3e6ea;flex:1;max-width:90px}
+.marketing-site .ac-login-mock-line--name{max-width:110px;background:#cfd5dc}
+.marketing-site .ac-login-mock-chip{width:44px;height:14px;border-radius:7px;background:#fdeaea;flex-shrink:0}
+@media(max-width:720px){.marketing-site .ac-login-mock{display:none}}
 .marketing-site .ac-login-preview .m-shot-wrap{aspect-ratio:1.84;overflow:hidden}
 .marketing-site .ac-login-preview .m-product-image{display:block;width:100%;height:auto;transform:none;object-fit:cover;object-position:top}
 .marketing-site .ac-login-modules{display:flex;gap:0;justify-content:space-between;font-size:10px;color:#c4cbd4;margin:17px 0 27px}
