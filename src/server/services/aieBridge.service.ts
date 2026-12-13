@@ -86,7 +86,8 @@ export async function executeBridgeTool(actor:AuthenticatedUser, input:z.infer<t
     if(classes.length!==1) throw {statusCode:422,message:classes.length ? "More than one class matches. Select a branch or use the portal class selector." : "No authorized class matches that level."};
     scope.classId=classes[0]._id;
     if(input.section) {
-      const sections=await SectionModel.find({schoolId:actor.schoolId,classId:scope.classId,name:{$regex:`^(?:Section )?${input.section}$`,$options:"i"}}).select("_id name").limit(2).maxTimeMS(5000).lean();
+      const sectionPattern = input.section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const sections=await SectionModel.find({schoolId:actor.schoolId,classId:scope.classId,name:{$regex:`^(?:Section )?${sectionPattern}$`,$options:"i"}}).select("_id name").limit(2).maxTimeMS(5000).lean();
       if(sections.length!==1) throw {statusCode:422,message:"Section is missing or ambiguous. Use its exact portal label."};
       // Challans have sectionName, not sectionId.
       if(["finance","pending_fees"].includes(input.tool)) scope.sectionName=sections[0].name; else scope.sectionId=sections[0]._id;

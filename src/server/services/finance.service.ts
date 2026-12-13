@@ -15,6 +15,7 @@ import { SchoolService } from "./school.service";
 import mongoose from "mongoose";
 import { analyticsPeriodStart } from "./platformAnalytics.service";
 import { branchContext, withoutBranchScope } from "../utils/branchScope";
+import { literalSearch } from "../utils/search.util";
 import { createHash, randomUUID } from "crypto";
 import {
   FeeStructure,
@@ -555,7 +556,7 @@ export class FinanceService {
       query.classId = { $in: classIds };
     }
     if (search && search.trim()) {
-      const q = search.trim();
+      const q = literalSearch(search.trim());
       query.$or = [
         { studentName: { $regex: q, $options: "i" } },
         { challanNumber: { $regex: q, $options: "i" } },

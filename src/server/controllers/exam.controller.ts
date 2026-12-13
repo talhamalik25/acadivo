@@ -265,7 +265,7 @@ export class ExamController {
       const schoolId = req.user?.schoolId;
       if (!schoolId) throw { statusCode: 400, message: "No tenant context." };
       const { classId, sectionId } = req.query;
-      let students = await SchoolAdminService.getStudents(schoolId, classId as string);
+      let students = await SchoolAdminService.getStudents(schoolId, classId as string, undefined, undefined, { includeGuardianCnic: false });
       if (sectionId) {
         students = students.filter((s: any) => String(s.sectionId) === String(sectionId));
       }

@@ -30,7 +30,8 @@ export class SchoolAdminController {
       const classId = req.query.classId as string | undefined;
       const search = req.query.search as string | undefined;
       const status = req.query.status as string | undefined;
-      const students = await SchoolAdminService.getStudents(schoolId, classId, search, status);
+      const canViewGuardianCnic = req.user?.isSuperAdmin || req.user?.userType === "SCHOOL_ADMIN";
+      const students = await SchoolAdminService.getStudents(schoolId, classId, search, status, { includeGuardianCnic: canViewGuardianCnic });
       return sendSuccess(res, students, "Students directory retrieved.");
     } catch (error) {
       next(error);

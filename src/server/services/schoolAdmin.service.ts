@@ -143,7 +143,7 @@ export class SchoolAdminService {
     return formatRoll(counter!.value);
   }
 
-  static async getStudents(schoolId: string, filterClassId?: string, search?: string, statusFilter?: string) {
+  static async getStudents(schoolId: string, filterClassId?: string, search?: string, statusFilter?: string, options?: { includeGuardianCnic?: boolean }) {
     const query: any = { schoolId, status: { $ne: "ARCHIVED" } };
     if (filterClassId) query.classId = filterClassId;
     if (statusFilter && statusFilter !== "ALL") query.status = statusFilter;
@@ -155,7 +155,9 @@ export class SchoolAdminService {
         { admissionNumber: { $regex: search, $options: "i" } },
       ];
     }
-    return Student.find(query).sort({ className: 1, rollNumber: 1 });
+    const queryBuilder = Student.find(query).sort({ className: 1, rollNumber: 1 });
+    if (options?.includeGuardianCnic === false) queryBuilder.select("-parentInfo.fatherCnic");
+    return queryBuilder;
   }
 
   static async createStudent(schoolId: string, data: any, dbSession?: ClientSession, sendAssignmentNotifications = true) {
@@ -338,9 +340,10 @@ export class SchoolAdminService {
       filter.status = options.status;
     }
     if (options?.search && options.search.trim()) {
+      const categorySearch = literalSearch(options.search.trim());
       filter.$or = [
-        { name: { $regex: options.search.trim(), $options: "i" } },
-        { description: { $regex: options.search.trim(), $options: "i" } },
+        { name: { $regex: categorySearch, $options: "i" } },
+        { description: { $regex: categorySearch, $options: "i" } },
       ];
     }
     const categories = await ClassCategory.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
