@@ -1,2 +1,3 @@
 "use client";
-export {default} from "@/components/ChallanWorkspace";
+import ChallanWorkspace from "@/components/ChallanWorkspace";
+export default function Page(){return <ChallanWorkspace/>;}

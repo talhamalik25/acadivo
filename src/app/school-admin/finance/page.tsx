@@ -349,12 +349,14 @@ export default function SchoolFinanceDashboard() {
                 description="Manage class fee heads and schedules"
                 icon={Layers}
               />
-              <ActionTile
-                href={`${portalBase}/finance/challans`}
-                title="Generate challans"
-                description="Create, preview, and print fee vouchers"
-                icon={FilePlus2}
-              />
+              {user?.permissions?.includes("fees.update") && (
+                <ActionTile
+                  href={`${portalBase}/finance/generate`}
+                  title="Generate fees"
+                  description="Create monthly fee invoices for students"
+                  icon={FilePlus2}
+                />
+              )}
               <ActionTile
                 href={`${portalBase}/finance/collection`}
                 title="Collect payment"

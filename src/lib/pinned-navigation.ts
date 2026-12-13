@@ -40,6 +40,20 @@ export function eligiblePinnedNavigationIds(access: PinnedNavigationAccess) {
   return [...unique];
 }
 
+const DEFAULT_PIN_CANDIDATES: Partial<Record<PortalRole, string[]>> = {
+  SCHOOL_ADMIN: ["", "/students", "/finance", "/finance/generate", "/finance/collection"],
+  FINANCE: ["", "/generate", "/collection", "/defaulters", "/expenses"],
+};
+
+/** Suggested pins shown only until the user customizes their pinned pages. */
+export function defaultPinnedNavigationIds(access: PinnedNavigationAccess, eligible: string[]) {
+  const allowed = new Set(eligible);
+  return (DEFAULT_PIN_CANDIDATES[access.role] || [])
+    .map((path) => pinnedNavigationId(access.role, path))
+    .filter((id) => allowed.has(id))
+    .slice(0, 5);
+}
+
 /** Deduplicates stale persisted IDs and caps sidebar growth. */
 export function sanitizePinnedNavigationIds(requested: string[], eligible: string[], maximum = 40) {
   const allowed = new Set(eligible);

@@ -37,6 +37,14 @@ export default function FeeDefaultersWorkspace({
   const collectBasePath = user?.school?.slug
     ? `/${user.school.slug}/finance/collection`
     : "/finance/collection";
+  const generateBasePath = user?.school?.slug
+    ? `/${user.school.slug}/${user.userType === "SCHOOL_ADMIN" ? "admin" : "finance"}`
+    : user?.userType === "SCHOOL_ADMIN"
+      ? "/school-admin"
+      : "/finance";
+  const generateHref = user?.permissions?.includes("fees.update")
+    ? `${generateBasePath}${user.userType === "SCHOOL_ADMIN" ? "/finance" : ""}/generate`
+    : undefined;
   const [filters, setFilters] = useState<any>({
     asOf: todayPK(),
     status: "ALL",
@@ -268,6 +276,7 @@ export default function FeeDefaultersWorkspace({
     >
       <DefaultersHeader
         asOf={filters.asOf}
+        generateHref={generateHref}
         onDownload={(format) => void download(format)}
         onPrint={() => void printReport()}
       />

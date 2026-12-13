@@ -1,9 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
   Download,
+  FilePlus2,
   FileSpreadsheet,
   Info,
   Printer,
@@ -12,10 +14,12 @@ import { FINANCE_TOKENS } from "@/components/finance-overview/tokens";
 
 export function DefaultersHeader({
   asOf,
+  generateHref,
   onDownload,
   onPrint,
 }: {
   asOf: string;
+  generateHref?: string;
   onDownload: (format: "pdf" | "xlsx") => void;
   onPrint: () => void;
 }) {
@@ -76,6 +80,15 @@ export function DefaultersHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        {generateHref && (
+          <Link
+            href={generateHref}
+            className={`inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-red-700 ${FINANCE_TOKENS.focusRing}`}
+          >
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+            <span>Generate fees</span>
+          </Link>
+        )}
         <div ref={exportRef} className="relative">
           <button
             type="button"

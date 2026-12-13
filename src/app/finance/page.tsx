@@ -14,13 +14,17 @@ import {
   ShieldCheck,
   PieChart,
   BarChart,
+  FilePlus2,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth-context";
 import { financeApi } from "@/lib/financeApi";
 import { FinanceMetricCard } from "@/components/FinanceMetricCard";
 const formatPKR = (amount: number) => Number(amount || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function FinanceDashboardPage() {
+  const { user } = useAuth();
+  const canGenerateFees = !!user?.permissions?.includes("fees.update");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -103,6 +107,15 @@ export default function FinanceDashboardPage() {
         }
         actions={
           <div className="flex items-center gap-2">
+            {canGenerateFees && (
+              <Link
+                href="/finance/generate"
+                className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-colors flex items-center gap-2 shrink-0"
+              >
+                <FilePlus2 className="h-4 w-4" />
+                <span>Generate fees</span>
+              </Link>
+            )}
             <Link
               href="/finance/collection"
               className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-colors flex items-center gap-2 shrink-0"
