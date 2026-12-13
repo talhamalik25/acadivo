@@ -37,7 +37,7 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
-  JWT_REFRESH_EXPIRES_IN: z.string().default("365d"),
+  JWT_REFRESH_EXPIRES_IN: z.string().default("90d"),
   NEXT_PUBLIC_API_URL: z.string().default("http://localhost:5000/api"),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
   SMTP_HOST: z.string().default("smtp.mailtrap.io"),
@@ -62,6 +62,22 @@ if (
     "Refusing to start the development server against a remote MONGODB_URI. " +
       "Use the isolated local URI (.env.development) or set ALLOW_REMOTE_DB=true to opt in.",
   );
+}
+
+if (parsed.data.NODE_ENV === "production") {
+  // Production must not silently fall back to localhost development defaults.
+  const missing = [
+    ["MONGODB_URI", process.env.MONGODB_URI],
+    ["FRONTEND_URL", process.env.FRONTEND_URL],
+    ["JWT_ACCESS_SECRET", process.env.JWT_ACCESS_SECRET],
+    ["JWT_REFRESH_SECRET", process.env.JWT_REFRESH_SECRET],
+  ].filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length) {
+    throw new Error("Missing required production environment variables: " + missing.join(", "));
+  }
+  if (!/^https:\/\//i.test(parsed.data.FRONTEND_URL)) {
+    throw new Error("FRONTEND_URL must use https:// in production.");
+  }
 }
 
 export const env = parsed.data;
