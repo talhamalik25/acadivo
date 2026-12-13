@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { safeSpreadsheet } from "./smartReports.service";
 import { Student } from "../models/student.model";
 import { FeeChallan, FeePayment } from "../models/fee.model";
 import { AcademicSession } from "../models/academicSession.model";
@@ -218,7 +219,7 @@ export async function feeCollectionMatrixExcel(report: any) {
       rows.push([`${category.name} Subtotal`, "", "", "", "", "", ...totalsFor(category.totals)]);
     }
     rows.push(["GRAND TOTAL", "", "", "", "", "", ...totalsFor(report.totals)]);
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    const sheet = XLSX.utils.aoa_to_sheet(rows.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c)));
     sheet["!cols"] = [7, 16, 14, 30, 20, 13, ...Array(headers.length).fill(15)].map(wch => ({ wch }));
     for (const [address, cell] of Object.entries(sheet) as any) if (/^[A-Z]+\d+$/.test(address) && cell?.t === "n") cell.z = "#,##0.00;[Red](#,##0.00);-";
     XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
@@ -230,7 +231,7 @@ export async function feeCollectionMatrixExcel(report: any) {
     (row) => [row.values.discount, row.values.admission, row.values.annual, row.values.late, row.values.lab, row.values.other, row.values.unallocatedComponents, row.values.total],
     (values) => [values.discount, values.admission, values.annual, values.late, values.lab, values.other, values.unallocatedComponents, values.total]);
   const notes = [["Calculation Notes"], ...report.notes.map((note: string) => [note]), ["Billing month reconciliation", `Recorded receipt total PKR ${report.ledgerTotalPKR.toFixed(2)}; monthly view PKR ${report.matrixTotalPKR.toFixed(2)}; difference PKR ${report.reconciliationDifferencePKR.toFixed(2)}.`], ["Component reconciliation", `Recorded receipt total PKR ${report.ledgerTotalPKR.toFixed(2)}; component view PKR ${report.componentTotalPKR.toFixed(2)}; difference PKR ${report.componentReconciliationDifferencePKR.toFixed(2)}.`], ["Important", "The Billing Month and Component worksheets are separate classifications of the same receipts; do not add their totals together."], ["Unallocated Billing Month", `PKR ${report.unallocatedMonthPKR.toFixed(2)} is linked to challans without a usable billing month.`], ["Unallocated Component", `PKR ${report.unallocatedComponentPKR.toFixed(2)} has no saved payment-to-component allocation.`]];
-  const noteSheet = XLSX.utils.aoa_to_sheet(notes); noteSheet["!cols"] = [{ wch: 120 }]; XLSX.utils.book_append_sheet(workbook, noteSheet, "Notes");
+  const noteSheet = XLSX.utils.aoa_to_sheet(notes.map(r => r.map((c: any) => typeof c === "string" ? safeSpreadsheet(c) : c))); noteSheet["!cols"] = [{ wch: 120 }]; XLSX.utils.book_append_sheet(workbook, noteSheet, "Notes");
   return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 

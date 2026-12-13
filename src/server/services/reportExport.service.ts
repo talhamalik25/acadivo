@@ -40,7 +40,7 @@ export function workbookExport(reports: Report[], metadata: string) {
     }
     if (report.groups?.length) values.push(columns.map((c, i) => summable[i] ? (report.groups || []).reduce((sum: number, group: any) => sum + Number(group.subtotals?.[c] || 0), 0) : i === 0 ? `GRAND TOTAL (${report.total} records)` : ""));
     else if (summable.some(Boolean)) values.push(columns.map((c, i) => summable[i] ? report.rows.reduce((sum: number, row: any) => { const value = reportPathValue(row, c); return sum + (typeof value === "number" ? value : 0); }, 0) : i === 0 ? "TOTAL" : ""));
-    const sheet = XLSX.utils.aoa_to_sheet(values, { cellDates: true });
+    const sheet = XLSX.utils.aoa_to_sheet(values.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c)), { cellDates: true });
     sheetDateCells.push(values.flatMap((row, r) => row.flatMap((value, c) => value instanceof Date ? [XLSX.utils.encode_cell({ r, c })] : [])));
     sheetCurrencyCells.push(values.flatMap((row, r) => row.flatMap((value, c) => /(?:AmountPKR|amountPKR|totalAmountPKR|remainingAmountPKR)$/.test(columns[c] || "") && typeof value === "number" ? [XLSX.utils.encode_cell({ r, c })] : [])));
     columns.forEach((column, index) => {
@@ -81,7 +81,7 @@ export function workbookExport(reports: Report[], metadata: string) {
       ],
       ["Only recorded school data. Refer to each report's definition."],
       ...reports.map((r) => [r.title, r.note, r.total]),
-    ]),
+    ].map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c))),
     "Read me",
   );
   workbook.Sheets["Read me"]["!cols"] = [

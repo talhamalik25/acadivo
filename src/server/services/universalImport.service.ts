@@ -26,6 +26,7 @@ import { AuditLog } from "../models/auditLog.model";
 import { BulkImport } from "../models/bulkImport.model";
 import { SubscriptionEntitlementService } from "./subscriptionEntitlement.service";
 import { UniversalTemplateService } from "./universalTemplate.service";
+import { safeSpreadsheet } from "./smartReports.service";
 import {
   UNIVERSAL_ENTITIES,
   EntityDefinition,
@@ -2269,7 +2270,7 @@ export class UniversalImportService {
       ]),
     ];
 
-    const sheet = XLSX.utils.aoa_to_sheet(reportRows);
+    const sheet = XLSX.utils.aoa_to_sheet(reportRows.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c)));
     sheet["!cols"] = [{ wch: 20 }, { wch: 12 }, { wch: 15 }, { wch: 80 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(book, sheet, "Import Errors");
 

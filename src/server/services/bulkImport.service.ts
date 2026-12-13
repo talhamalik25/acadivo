@@ -19,6 +19,7 @@ import { BulkImport } from "../models/bulkImport.model";
 import { SubscriptionEntitlementService } from "./subscriptionEntitlement.service";
 import { UserType, UserStatus } from "../constants/roles.constant";
 import { hashPassword } from "../utils/password.util";
+import { safeSpreadsheet } from "./smartReports.service";
 import { env } from "../config/env";
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 5000;
@@ -188,10 +189,11 @@ export class BulkImportService {
         XLSX.utils.book_append_sheet(book, sheet, entity === "students" ? "Students" : "Teachers");
         XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Field", "Required", "Instructions"], ...columns.map(c => [c.label, c.required ? "Yes" : "No", c.instruction || "Enter the existing record's value."]), ["Workflow", "", "Fill the data sheet only. Examples and reference sheets are never imported. Preview performs no record creation. Duplicates are skipped, never overwritten."], ["Limit", "", "5 MB; 5,000 rows. Dates YYYY-MM-DD. Keep IDs and phone numbers as text."], ["Unsupported fields", "", entity === "students" ? "Student email, previous school and blood group are not student schema fields." : "DOB, gender, address, CNIC, department and joining date are not teacher schema fields."]]), "Instructions");
         XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([columns.map(c => c.label), columns.map(c => c.example)]), "Example (do not import)");
-        XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Class", "Class Code", "Section", "Class ID", "Section ID"], ...ctx.sections.map((s: any) => { const c = ctx.classes.find((c: any) => String(c._id) === String(s.classId)); return [c?.name, c?.code, s.name, String(s.classId), String(s._id)]; })]), "School classes and sections");
-        XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Session", "Current", "ID"], ...ctx.sessions.map((s: any) => [s.name, s.isCurrent ? "Yes" : "No", String(s._id)])]), "Academic sessions");
+        const refRows = (rows: any[][]) => XLSX.utils.aoa_to_sheet(rows.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c)));
+        XLSX.utils.book_append_sheet(book, refRows([["Class", "Class Code", "Section", "Class ID", "Section ID"], ...ctx.sections.map((s: any) => { const c = ctx.classes.find((c: any) => String(c._id) === String(s.classId)); return [c?.name, c?.code, s.name, String(s.classId), String(s._id)]; })]), "School classes and sections");
+        XLSX.utils.book_append_sheet(book, refRows([["Session", "Current", "ID"], ...ctx.sessions.map((s: any) => [s.name, s.isCurrent ? "Yes" : "No", String(s._id)])]), "Academic sessions");
         if (entity === "teachers")
-            XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Class", "Subject", "Code", "ID"], ...ctx.subjects.map((s: any) => [s.className, s.name, s.code, String(s._id)])]), "School subjects");
+            XLSX.utils.book_append_sheet(book, refRows([["Class", "Subject", "Code", "ID"], ...ctx.subjects.map((s: any) => [s.className, s.name, s.code, String(s._id)])]), "School subjects");
         for (const s of Object.values(book.Sheets)) {
             s["!cols"] ??= Array.from({ length: XLSX.utils.decode_range(s["!ref"] || "A1").e.c + 1 }, () => ({ wch: 32 }));
             for (const [addr, cell] of Object.entries(s))

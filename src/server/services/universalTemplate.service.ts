@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import * as XLSX from "xlsx";
+import { safeSpreadsheet } from "./smartReports.service";
 import {
   UNIVERSAL_ENTITIES,
   EntityDefinition,
@@ -342,7 +343,7 @@ export class UniversalTemplateService {
       rows.push(def.columns.map(c => c.example));
     }
 
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    const sheet = XLSX.utils.aoa_to_sheet(rows.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c)));
 
     sheet["!cols"] = def.columns.map(c => ({
       wch: Math.max(16, Math.min(42, Math.max(c.label.length + 5, (c.example || "").length + 4))),

@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { safeSpreadsheet } from "./smartReports.service";
 import { Expense } from "../models/fee.model";
 import { SchoolService } from "./school.service";
 
@@ -35,13 +36,14 @@ export async function expenseReport(schoolId: string, filters: ExpenseReportFilt
   const filename = `Acadivo_Expense_Report_${filters.from}_${filters.to}`;
   if (format === "xlsx") {
     const book = XLSX.utils.book_new();
-    const sheet = XLSX.utils.aoa_to_sheet([
+    const table = [
       [school.name], [title], [`Period: ${filters.from} to ${filters.to}`], [`Category: ${categoryLabel}`], [],
       ["Expense ID", "Title", "Category", "Date", "Amount (PKR)", "Payment Method", "Vendor", "Reference", "Notes"],
       ...rows.map(row => [row.ExpenseID, row.Title, row.Category, row.Date, row.AmountPKR, row.PaymentMethod, row.Vendor, row.Reference, row.Notes]),
       [], ["Category totals"], ["Category", "Amount (PKR)"],
       ...[...categories].sort(([a], [b]) => a.localeCompare(b)), ["Grand total", total],
-    ], { cellDates: true });
+    ].map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c));
+    const sheet = XLSX.utils.aoa_to_sheet(table, { cellDates: true });
     sheet["!cols"] = [18, 28, 20, 14, 16, 20, 24, 20, 44].map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(book, sheet, "Expenses");
     return { buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer, filename: `${filename}.xlsx`, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };

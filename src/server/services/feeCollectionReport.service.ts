@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { safeSpreadsheet } from "./smartReports.service";
 import { Student } from "../models/student.model";
 import { FeeChallan, FeePayment, FeeStructure } from "../models/fee.model";
 import { ClassCategory } from "../models/classCategory.model";
@@ -247,21 +248,21 @@ export async function feeCollectionExcel(report: any) {
   const strength: any[][] = [[report.school.name], ["Students Fee Collection Report"], ["Academic Session", report.session.name], ["Period", `${report.period.from} to ${report.period.to}`], ["Generated", report.generatedAt], ["Branch scope", report.branchScope], [], ["Category", "Total Students", "FFS", "Non-FFS"]];
   for (const c of report.categories) strength.push([c.name, c.strength, c.ffs, c.nonFfs]);
   strength.push(["SCHOOL TOTAL", report.totals.strength, report.totals.ffs, report.totals.nonFfs]);
-  const s1 = XLSX.utils.aoa_to_sheet(strength); s1["!cols"] = [{ wch: 30 }, { wch: 20 }, { wch: 14 }, { wch: 16 }]; XLSX.utils.book_append_sheet(wb, s1, "Strength");
+  const s1 = XLSX.utils.aoa_to_sheet(strength.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c))); s1["!cols"] = [{ wch: 30 }, { wch: 20 }, { wch: 14 }, { wch: 16 }]; XLSX.utils.book_append_sheet(wb, s1, "Strength");
   const fees: any[][] = [["Category", "Fee Component", "Previous", "Current", "Total", "Received in Period", "Remaining as of Period End"]];
   for (const c of report.categories) for (const s of c.sections) fees.push([c.name, s.title, s.previousPKR, s.currentPKR, s.totalPKR, s.receivedPKR, s.outstandingPKR]);
   fees.push(["SCHOOL TOTAL", "", "", "", "", "", ""]);
   for (const s of report.totals.sections) fees.push(["SCHOOL TOTAL", s.title, s.previousPKR, s.currentPKR, s.totalPKR, s.receivedPKR, s.outstandingPKR]);
-  const s2 = XLSX.utils.aoa_to_sheet(fees); s2["!cols"] = [{ wch: 24 }, { wch: 28 }, ...Array(5).fill({ wch: 22 })];
+  const s2 = XLSX.utils.aoa_to_sheet(fees.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c))); s2["!cols"] = [{ wch: 24 }, { wch: 28 }, ...Array(5).fill({ wch: 22 })];
   for (let r = 1; r < fees.length; r++) for (let c = 2; c < 7; c++) { const cell = s2[XLSX.utils.encode_cell({ r, c })]; if (cell?.t === "n") cell.z = "#,##0.00"; }
   XLSX.utils.book_append_sheet(wb, s2, "Fee Status");
   const monthRows: any[][] = [["Billing Month", "Billed PKR", "Received in Period PKR", "Outstanding at Period End PKR"], ...report.months.map((m: any) => [m.month, m.billedPKR, m.receivedPKR, m.outstandingPKR])];
-  const s3 = XLSX.utils.aoa_to_sheet(monthRows); s3["!cols"] = [{ wch: 20 }, ...Array(3).fill({ wch: 30 })];
+  const s3 = XLSX.utils.aoa_to_sheet(monthRows.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c))); s3["!cols"] = [{ wch: 20 }, ...Array(3).fill({ wch: 30 })];
   for (let r = 1; r < monthRows.length; r++) for (let c = 1; c < 4; c++) { const cell = s3[XLSX.utils.encode_cell({ r, c })]; if (cell?.t === "n") cell.z = "#,##0.00"; }
   XLSX.utils.book_append_sheet(wb, s3, "Month Breakdown");
   const collections: any[][] = [["Payment Month", "Student", "Roll Number", "Class", "Section", "Tuition Fee Collected", "Lab Fee Collected", "Annual Charges Collected", "Other Allocated", "Unallocated", "Total Collected"], ...(report.collections || []).map((row: any) => [row.month, row.studentName, row.rollNumber, row.className, row.sectionName, row.tuitionFeePKR, row.labFeePKR, row.annualChargesPKR, row.otherAllocatedPKR, row.unallocatedPKR, row.totalPKR])];
   collections.push(["TOTAL", "", "", "", "", "", "", "", "", Number(report.collectionTotals?.unallocatedPKR || 0), Number(report.collectionTotals?.totalCollectedPKR || 0)]);
-  const s4 = XLSX.utils.aoa_to_sheet(collections); s4["!cols"] = [{ wch: 18 }, { wch: 28 }, { wch: 18 }, { wch: 22 }, { wch: 18 }, ...Array(6).fill({ wch: 24 })];
+  const s4 = XLSX.utils.aoa_to_sheet(collections.map(r => r.map(c => typeof c === "string" ? safeSpreadsheet(c) : c))); s4["!cols"] = [{ wch: 18 }, { wch: 28 }, { wch: 18 }, { wch: 22 }, { wch: 18 }, ...Array(6).fill({ wch: 24 })];
   for (let r = 1; r < collections.length; r++) for (let c = 5; c < 11; c++) { const cell = s4[XLSX.utils.encode_cell({ r, c })]; if (cell?.t === "n") cell.z = "#,##0.00"; }
   XLSX.utils.book_append_sheet(wb, s4, "Actual Collections");
   return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
