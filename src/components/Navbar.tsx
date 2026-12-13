@@ -9,6 +9,7 @@ import {LocationSelector} from "./MarketSelector";
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const isLogin = pathname === "/login";
   const links = [
     ["Features", "/features"],
     ["Pricing", "/pricing"],
@@ -20,6 +21,22 @@ export function Navbar() {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+  if (isLogin) {
+    return (
+      <header className="m-navigation ac-login-nav">
+        <div className="m-wrap m-nav-row">
+          <Link href="/" aria-label="Acadivo home">
+            <PublicLogo className="w-36 sm:w-40" />
+          </Link>
+          <div className="m-nav-actions">
+            <Link href="/free-trial" className="m-button">
+              Start Free Trial <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="m-navigation">
       <div className="m-announcement">

@@ -1,4 +1,6 @@
 /* Public sign-in: presentation only; authentication and portal routing stay shared. */
+.marketing-site .ac-login-nav .m-nav-row{min-height:64px}
+.marketing-site .ac-login-nav .m-nav-actions{gap:0}
 .marketing-site .ac-login-page{padding:44px 32px 64px;background:#f0f2f5}
 .marketing-site .ac-login-page .m-login-grid{max-width:1180px;grid-template-columns:1.08fr 1fr;border:1px solid #dce0e6;border-radius:12px;box-shadow:0 24px 64px #18202d0d}
 .marketing-site .ac-login-page .m-login-visual{background:#191c22;padding:36px 38px;border:0;overflow:hidden;position:relative}
