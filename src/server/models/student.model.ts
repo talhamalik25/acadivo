@@ -262,7 +262,7 @@ StudentSchema.post("save", async function (doc: any) {
   }
 });
 // Use the existing scoped write path; generic bulkWrite is intentionally forbidden.
-StudentSchema.post("insertMany", async function (docs: any[]) {
+StudentSchema.post("insertMany", async function (docs: any) {
   const { IdentityCard } = await import("./identityCard.model");
   for (const doc of docs) {
     if (doc.schoolId)

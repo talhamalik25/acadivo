@@ -48,7 +48,7 @@ export function branchScoped(schema: Schema, options: { shared?: boolean } = {})
     await Promise.all(tasks);
   }
   schema.pre("validate", async function () { stamp(this); await validateReferences(this, schema, this.$session()); });
-  schema.pre("insertMany", function (next: any, docs: any[], options: any) { try { docs.forEach(stamp); Promise.all(docs.map(doc => validateReferences(doc, schema, options?.session))).then(() => next(), next); } catch (error) { next(error); } });
+  (schema as any).pre("insertMany", function (next: any, docs: any[], options: any) { try { docs.forEach(stamp); Promise.all(docs.map(doc => validateReferences(doc, schema, options?.session))).then(() => next(), next); } catch (error) { next(error); } });
   for (const op of ["find", "findOne", "countDocuments", "distinct", "updateOne", "updateMany", "findOneAndUpdate", "deleteOne", "deleteMany", "findOneAndDelete", "findOneAndReplace", "replaceOne"] as const) {
     (schema as any).pre(op, async function (this: any) {
       const context = branchContext.getStore(); if (!context) return;
