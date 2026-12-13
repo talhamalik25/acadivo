@@ -30,7 +30,8 @@ export default function DataChart({
     value.toLocaleString("en-PK", { maximumFractionDigits: 1 }) +
     (unit === "%" ? "%" : "");
 
-  const palette = ["#E0000B", "#1e293b", "#64748b", "#94a3b8", "#b91c1c"];
+  const accent = "var(--acadivo-action,#E0000B)";
+  const palette = [accent, "#1e293b", "#64748b", "#94a3b8", "#b91c1c"];
   const width = 560;
   const height = 200;
   const padLeft = 44;
@@ -129,7 +130,7 @@ export default function DataChart({
                     r="45"
                     pathLength="100"
                     fill="none"
-                    stroke={palette[index % palette.length]}
+                    style={{ stroke: palette[index % palette.length] }}
                     strokeWidth={isActive ? "14" : "11"}
                     strokeDasharray={`${length} ${100 - length}`}
                     strokeDashoffset={-previous}
@@ -199,8 +200,8 @@ export default function DataChart({
             <title>{rows.map((row) => `${row.label}: ${format(row.value)}`).join("; ")}</title>
             <defs>
               <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#E0000B" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#E0000B" stopOpacity="0.0" />
+                <stop offset="0%" stopOpacity="0.14" style={{ stopColor: accent }} />
+                <stop offset="100%" stopOpacity="0.0" style={{ stopColor: accent }} />
               </linearGradient>
             </defs>
             {[0, 0.5, 1].map((fraction) => {
@@ -236,7 +237,7 @@ export default function DataChart({
               <polyline
                 points={points.map((point) => point.join(",")).join(" ")}
                 fill="none"
-                stroke="#E0000B"
+                style={{ stroke: accent }}
                 strokeWidth="2.25"
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -257,7 +258,7 @@ export default function DataChart({
                       x2={point[0]}
                       y1={padTop}
                       y2={padTop + plotH}
-                      stroke="#E0000B"
+                      style={{ stroke: accent }}
                       strokeOpacity="0.25"
                       strokeDasharray="2 2"
                     />
@@ -268,7 +269,7 @@ export default function DataChart({
                     cy={point[1]}
                     r={isActive ? "5" : "3.5"}
                     fill="#ffffff"
-                    stroke="#E0000B"
+                    style={{ stroke: accent }}
                     strokeWidth={isActive ? "2.5" : "2"}
                   >
                     <title>{`${rows[index].label}: ${format(rows[index].value)}`}</title>

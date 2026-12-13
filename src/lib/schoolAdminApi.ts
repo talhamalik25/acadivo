@@ -242,6 +242,8 @@ export const schoolAdminApi = {
     }),
   updateNumberingSettings: (numbering: any) =>
     apiFetch("/school-admin/numbering-settings", { method: "PUT", body: JSON.stringify(numbering) }),
+  updateTheme: (color: string | null) =>
+    apiFetch("/schools/theme", { method: "PUT", body: JSON.stringify({ color }) }),
 
   // Users & Staff
   getSchoolUsers: () => apiFetch("/users"),

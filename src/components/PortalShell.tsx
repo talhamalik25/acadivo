@@ -10,7 +10,7 @@ import ChangeEmail from "./ChangeEmail";
 import BranchSwitcher from "./BranchSwitcher";
 import { routeFeature } from "@/lib/plan-features";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { portalThemeVars } from "@/lib/themeColor";
 import { apiFetch, authApi } from "@/lib/api";
 import { portalNavigation, PortalRole } from "@/lib/portal-navigation";
 import PublicLogo from "./PublicLogo";
@@ -643,6 +644,7 @@ export default function PortalShell({
     <div
       data-role={role}
       className="portal-shell ui-workspace flex h-dvh overflow-hidden bg-[#f7f7f5] text-[#20232a]"
+      style={portalThemeVars(user?.school?.portalThemeColor) as CSSProperties | undefined}
     >
       <a href="#workspace-content" className="ui-skip-link">
         Skip to workspace

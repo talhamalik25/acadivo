@@ -4,6 +4,8 @@ import { z } from "zod";
 import { decodePaymentImage } from "../services/paymentImage";
 import { SchoolService } from "../services/school.service";
 import { sendSuccess } from "../utils/response.util";
+import { School } from "../models/school.model";
+import { AuditLog } from "../models/auditLog.model";
 
 export class SchoolController {
   static async updateLogo(req: Request, res: Response, next: NextFunction) {
@@ -27,6 +29,32 @@ export class SchoolController {
       }
       const school = await SchoolService.getSchoolProfile(schoolId);
       return sendSuccess(res, school, "School profile retrieved.");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async updateTheme(req: Request, res: Response, next: NextFunction) {
+    try {
+      const schoolId = req.user?.schoolId;
+      if (!schoolId) throw { statusCode: 400, message: "No school context assigned to user." };
+      const color = req.body?.color === null ? null : String(req.body?.color || "").toLowerCase();
+      if (color !== null && !/^#[0-9a-f]{6}$/.test(color)) throw { statusCode: 400, message: "Theme color must be a hex value like #1a73e8." };
+      const previous = await School.findById(schoolId).select("portalThemeColor name").lean();
+      const updated = await School.findByIdAndUpdate(schoolId, color === null ? { $unset: { portalThemeColor: 1 } } : { $set: { portalThemeColor: color } }, { new: true }).select("portalThemeColor").lean();
+      if (!updated) throw { statusCode: 404, message: "School not found." };
+      await AuditLog.create({
+        actorUserId: req.user!.userId as any,
+        actorName: "User",
+        actorEmail: req.user?.email || "",
+        actorRole: req.user?.userType || "USER",
+        action: "THEME_UPDATED",
+        schoolId,
+        schoolName: (previous as any)?.name,
+        resource: "School Settings",
+        details: `Portal theme ${color === null ? "reset to default" : `set to ${color}`}.`,
+      }).catch(() => undefined);
+      return sendSuccess(res, { portalThemeColor: (updated as any).portalThemeColor || null }, color === null ? "Portal theme reset to the Acadivo default." : "Portal theme updated.");
     } catch (error) {
       next(error);
     }

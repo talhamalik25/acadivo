@@ -9,6 +9,7 @@ import { requireExactUserType } from "../middlewares/rbac.middleware";
 import { requirePermission } from "../middlewares/rbac.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { AcademicSessionSchema, BrandingSchema } from "../validators/domain.validator";
+import { z } from "zod";
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.use(authenticate, enforceSchoolTenant);
 router.put("/logo", requireExactUserType(UserType.SCHOOL_ADMIN), requirePermission("settings.update"), SchoolController.updateLogo);
 router.get("/profile", requirePermission("settings.view"), SchoolController.getMySchool);
 router.put("/branding", requirePermission("settings.update"), validate(BrandingSchema), (req,res,next)=>{if(req.body.bankDetails!==undefined&&(!hasFeature(req.user!.plan,"FINANCE")||![UserType.SCHOOL_ADMIN,UserType.FINANCE].includes(req.user!.userType)))return sendError(res,"Bank settings require an eligible subscription and School Admin or Finance access.",403);next();}, SchoolController.updateBranding);
+router.put("/theme", requirePermission("settings.update"), validate(z.object({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable() }).strict()), SchoolController.updateTheme);
 router.get("/academic-sessions", requirePermission("settings.view"), SchoolController.getAcademicSessions);
 router.post("/academic-sessions", requirePermission("settings.update"), validate(AcademicSessionSchema), SchoolController.createAcademicSession);
 

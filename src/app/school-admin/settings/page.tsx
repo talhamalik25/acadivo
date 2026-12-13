@@ -225,6 +225,17 @@ export default function SchoolSettingsPage() {
 
       </form>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link href="/school-admin/settings/account" className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-zinc-300">
+          <p className="text-sm font-semibold text-zinc-900">My account</p>
+          <p className="mt-1 text-xs text-zinc-500">Change your password and sign-in email.</p>
+        </Link>
+        <Link href="/school-admin/settings/appearance" className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-zinc-300">
+          <p className="text-sm font-semibold text-zinc-900">Appearance</p>
+          <p className="mt-1 text-xs text-zinc-500">Choose your school&rsquo;s portal color theme.</p>
+        </Link>
+      </div>
+
     </div>
   );
 }

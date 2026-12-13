@@ -31,6 +31,7 @@ export interface ISchool extends Document {
   trialStartedAt?: Date;
   trialEndsAt?: Date;
   logoUrl?: string;
+  portalThemeColor?: string;
   domain?: string;
   currency?: string;
   dateFormat?: string;
@@ -101,6 +102,7 @@ const SchoolSchema = new Schema<ISchool>(
     trialStartedAt: { type: Date },
     trialEndsAt: { type: Date },
     logoUrl: { type: String },
+    portalThemeColor: { type: String, match: /^#[0-9a-fA-F]{6}$/ },
     domain: { type: String },
     currency: { type: String, enum: ["PKR"], default: "PKR" },
     dateFormat: { type: String, enum: ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"], default: "DD/MM/YYYY" },
