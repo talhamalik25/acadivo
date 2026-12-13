@@ -2,7 +2,7 @@ import { Router } from "express";
 import { PublicController } from "../controllers/public.controller";
 import { validate } from "../middlewares/validate.middleware";
 import { RegisterSchoolSchema } from "../validators/public.validator";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import {submitContact,contactSchema} from "../services/contactInquiry.service";
 
 const router = Router();

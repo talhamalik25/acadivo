@@ -8,7 +8,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import mongoose from "mongoose";
 import { z } from "zod";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import {
   authenticate,
   AuthenticatedUser,

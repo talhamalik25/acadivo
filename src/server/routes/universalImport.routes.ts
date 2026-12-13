@@ -4,7 +4,7 @@ import { enforceSchoolTenant } from "../middlewares/tenant.middleware";
 import { requireExactUserType } from "../middlewares/rbac.middleware";
 import { UserType } from "../constants/roles.constant";
 import { UniversalImportController } from "../controllers/universalImport.controller";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 
 const router = Router();
 

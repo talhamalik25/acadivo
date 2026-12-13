@@ -11,7 +11,7 @@ import { UserType } from "../constants/roles.constant";
 import { validate } from "../middlewares/validate.middleware";
 import { StudentCreateSchema, StudentUpdateSchema, StudentFeeStructureChangeSchema, ClassCategoryCreateSchema, ClassCategoryUpdateSchema, ClassCreateSchema, ClassUpdateSchema, ClassBulkAssignCategorySchema, SectionCreateSchema, SubjectCreateSchema, SubjectTeachingAssignmentSchema, SubjectTeachingAssignmentDeleteSchema, FeeStructureSchema, FeeBatchSchema, CollectPaymentSchema, ExpenseSchema, ExamScheduleSchema, AnnouncementSchema, AcademicSessionSchema, TimetableSlotSchema, TimetableSlotUpdateSchema, TeacherAdminCreateSchema, TeacherAdminUpdateSchema } from "../validators/domain.validator";
 
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import { bulkImportHandlers, previewImportSchema, commitImportSchema } from "../controllers/bulkImport.controller";
 import universalImportRoutes from "./universalImport.routes";
 import { School } from "../models/school.model";

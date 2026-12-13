@@ -1,7 +1,7 @@
 import { ExamService } from "../services/exam.service";
 import {CertificateRecord} from "../models/exam.model";
 import {certificateList,certificateDetail,certificateId,revokeCertificate,reissueCertificate} from "../services/certificateManagement.service";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import { date } from "../validators/workforce.validator";
 import { User } from "../models/user.model";
 import { annualMarksheet } from "../services/marksheet.service";

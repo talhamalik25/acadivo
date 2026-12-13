@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import { z } from "zod";
 import { AuthService } from "../services/auth.service";
 import { sendSuccess } from "../utils/response.util";

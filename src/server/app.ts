@@ -2,7 +2,7 @@ import express, { Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "./utils/rateLimit.util";
 import masterRouter from "./routes/index";
 import { errorHandler } from "./middlewares/error.middleware";
 import { env } from "./config/env";

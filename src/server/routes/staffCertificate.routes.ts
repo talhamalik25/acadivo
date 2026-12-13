@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import { z } from "zod";
 import { authenticate } from "../middlewares/auth.middleware";
 import { enforceSchoolTenant } from "../middlewares/tenant.middleware";

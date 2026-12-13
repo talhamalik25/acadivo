@@ -1,7 +1,7 @@
 import {Router} from "express";
 import {z} from "zod";
 import mongoose from "mongoose";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "../utils/rateLimit.util";
 import {authenticate} from "../middlewares/auth.middleware";
 import {sendSuccess} from "../utils/response.util";
 import {workspaceNotifications,markWorkspaceNotificationRead} from "../services/workspace.service";
