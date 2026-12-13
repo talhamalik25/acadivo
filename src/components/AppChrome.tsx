@@ -138,7 +138,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="marketing-site">
+    <div className={pathname === "/login" ? "marketing-site ac-login-chrome" : "marketing-site"}>
       <Navbar />
       <main className="flex-grow"><RouteMotion>{children}</RouteMotion></main>
       <Footer />
