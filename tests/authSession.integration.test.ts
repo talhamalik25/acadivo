@@ -96,7 +96,7 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
         rollNumber: "1",
         admissionDate: new Date(),
         address: "1 Fake Street",
-        parentInfo: { fatherName: "Fake Parent", fatherPhone: "+920000000001" },
+        parentInfo: { fatherName: "Fake Parent", fatherPhone: "+920000000001", fatherCnic: "35201-0000000-1" },
         emergencyContact: { name: "Fake Parent", phone: "+920000000001", relation: "Father" },
         status: "ACTIVE",
       });
@@ -452,6 +452,37 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
     assert.equal(themeReset.status, 200, "theme reset accepted");
     const schoolAReset = await School.findById(schoolA.school._id).select("portalThemeColor").lean();
     assert.equal((schoolAReset as any).portalThemeColor, undefined, "theme cleared on reset");
+
+    // --- PII projection: guardian CNIC withheld when includeGuardianCnic=false ---
+    const { SchoolAdminService } = await import("../src/server/services/schoolAdmin.service");
+    const stripped: any[] = await SchoolAdminService.getStudents(String(schoolA.school._id), undefined, undefined, undefined, { includeGuardianCnic: false });
+    const strippedRow = stripped.find((s: any) => String(s._id) === String(schoolA.student._id));
+    assert.ok(strippedRow, "directory returns the fixture student");
+    assert.equal(strippedRow.parentInfo?.fatherCnic, undefined, "guardian CNIC stripped for non-admin callers");
+    const full: any[] = await SchoolAdminService.getStudents(String(schoolA.school._id));
+    const fullRow = full.find((s: any) => String(s._id) === String(schoolA.student._id));
+    assert.equal(fullRow?.parentInfo?.fatherCnic, "35201-0000000-1", "default keeps guardian CNIC for admin callers");
+    const adminStudentsRes = await fetch(`${base}/school-admin/students`, {
+      headers: { Authorization: `Bearer ${adminA2.body.data.accessToken}` },
+    });
+    assert.equal(adminStudentsRes.status, 200, "admin can list students");
+    const adminStudentsBody = await adminStudentsRes.json();
+    const adminRow = (adminStudentsBody.data || []).find((s: any) => String(s._id) === String(schoolA.student._id));
+    assert.equal(adminRow?.parentInfo?.fatherCnic, "35201-0000000-1", "school admin still sees guardian CNIC");
+
+    // --- Login brute-force limiter: 21st attempt for the same IP+email is rejected ---
+    const probeEmail = "ratelimit-probe@example.invalid";
+    let lastStatus = 0;
+    for (let i = 0; i < 21; i++) {
+      const res = await fetch(`${base}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: probeEmail, password: "wrong-password-1" }),
+      });
+      lastStatus = res.status;
+      if (i === 20) assert.equal(res.status, 429, "21st login attempt within 15 minutes must be rate limited");
+    }
+    assert.equal(lastStatus, 429, "login limiter engaged");
   } finally {
     if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
     if (safeToDrop) await database.dropDatabase();
