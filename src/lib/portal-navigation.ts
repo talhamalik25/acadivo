@@ -12,6 +12,7 @@ export const portalNavigation: Record<PortalRole, { title: string; root: string;
     {label:"Payroll",items:items([["Monthly payroll","/payroll","payroll.manage"],["Staff salaries","/payroll/salaries","payroll.manage"],["School calendar","/attendance/calendar","staff-attendance.manage"]])},
     {label:"Academics",items:items([["Sessions","/academics/sessions"],["Classes","/academics/classes"],["Sections","/academics/sections"],["Subjects","/academics/subjects"],["Timetable","/academics/timetable"],["Student attendance","/attendance/students","attendance.view"]])},
     {label:"Finance",items:[
+      {label:"Generate fees",path:"/finance/generate",permission:"fees.update"},
       {label:"Finance overview",path:"/finance",permission:"fees.view"},
       // Retained for existing path-based pins; the sidebar renders the single Fee setup entry below.
       {label:"Fee structures",path:"/finance/structures",permission:"fees.view",hideFromSidebar:true},
@@ -42,7 +43,7 @@ export const portalNavigation: Record<PortalRole, { title: string; root: string;
     ]}]},
   TEACHER: {title:"Teacher workspace",root:"/teacher",scoped:"teacher",groups:[{label:"Teaching",items:items([["Overview",""],["My classes","/my-classes"],["Subjects","/subjects"],["Assigned students","/students"],["Timetable","/timetable"],["Student attendance","/attendance"],["Attendance reports","/attendance/reports"],["Marks entry","/marks"]])},{label:"My account",items:items([["My ID Card","/id-cards"],["My attendance","/my-attendance"],["Salary & Payroll","/salary","staff-attendance.self"],["Leave requests","/leave"],["Announcements","/announcements"],["Subscription","/subscription"],["Profile","/profile"]])}]},
   FINANCE: {title:"Finance workspace",root:"/finance",scoped:"finance",groups:[{label:"Finance",items:[
-    {label:"My ID Card",path:"/id-cards"},{label:"My attendance",path:"/my-attendance",permission:"staff-attendance.self"},{label:"Salary & Payroll",path:"/salary",permission:"staff-attendance.self"},{label:"School payroll",path:"/payroll",permission:"payroll.view"},{label:"Overview",path:""},
+    {label:"My ID Card",path:"/id-cards"},{label:"My attendance",path:"/my-attendance",permission:"staff-attendance.self"},{label:"Salary & Payroll",path:"/salary",permission:"staff-attendance.self"},{label:"School payroll",path:"/payroll",permission:"payroll.view"},{label:"Generate fees",path:"/generate",permission:"fees.update"},{label:"Overview",path:""},
     // Retained for existing path-based pins; the sidebar renders the single Fee setup entry below.
     {label:"Fee structures",path:"/structures",hideFromSidebar:true},{label:"Annual & One-Time Charges",path:"/annual-charges",permission:"fees.view",hideFromSidebar:true},{label:"Fee setup",path:"/structures",feeSetupEntry:true},
     {label:"Collect fees",path:"/collection"},

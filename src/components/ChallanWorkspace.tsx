@@ -49,12 +49,12 @@ const challanStatusBadgeClass = (status: string) => {
   if (status === "OVERDUE") return "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20";
   return "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-500/20";
 };
-export default function ChallanWorkspace() {
+export default function ChallanWorkspace({ initialTab = "generated" }: { initialTab?: "generated" | "generate" }) {
   const [pdfUrl, setPdfUrl] = useState("");
   const [pdfReady, setPdfReady] = useState(false);
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [activeTab,setActiveTab]=useState<"generated"|"generate">("generated");
+  const [activeTab,setActiveTab]=useState<"generated"|"generate">(initialTab);
   const [directoryOptionsReady,setDirectoryOptionsReady]=useState(false);
   const [directoryFilters,setDirectoryFilters]=useState({academicSession:"ALL",month:"ALL",classCategoryId:"ALL",classId:"ALL",sectionId:"ALL",status:"ALL",search:""});
   const [directoryRows,setDirectoryRows]=useState<any[]>([]);
