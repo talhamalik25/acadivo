@@ -355,6 +355,32 @@ export const authApi = {
       body: JSON.stringify(schoolData),
     });
   },
+  changePassword: async (payload: { currentPassword: string; newPassword: string; confirmPassword: string }) => {
+    const data = await apiFetch("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (data.data?.accessToken && typeof window !== "undefined") {
+      setMemoryAccessToken(data.data.accessToken);
+      rememberCsrf(data);
+    }
+    return data;
+  },
+  changeEmail: async (payload: { newEmail: string; currentPassword: string }) => {
+    return apiFetch("/auth/change-email", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  confirmEmailChange: async (token: string) => {
+    return apiFetch("/auth/confirm-email-change", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  },
+  emailStatus: async () => {
+    return apiFetch("/auth/email-status");
+  },
   getMe: async () => {
     return apiFetch("/auth/me");
   },

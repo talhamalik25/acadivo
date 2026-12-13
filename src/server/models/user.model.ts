@@ -22,6 +22,9 @@ export interface IUser extends Document {
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
   refreshTokenHash?: string;
+  pendingEmail?: string;
+  emailChangeTokenHash?: string;
+  emailChangeExpires?: Date;
   navigationPreferences?: Map<string, string[]>;
   lastLogin?: Date;
   createdAt: Date;
@@ -51,6 +54,9 @@ const UserSchema = new Schema<IUser>(
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
     refreshTokenHash: { type: String, select: false },
+    pendingEmail: { type: String, lowercase: true, trim: true },
+    emailChangeTokenHash: { type: String, select: false },
+    emailChangeExpires: { type: Date, select: false },
     navigationPreferences: { type: Map, of: [String], default: () => new Map(), select: false },
     lastLogin: { type: Date },
   },
@@ -58,7 +64,7 @@ const UserSchema = new Schema<IUser>(
 );
 
 const redactUserSecrets = (_doc:any, result:any) => {
-  for(const field of ["passwordHash","refreshTokenHash","resetPasswordToken","resetPasswordExpires","emailVerificationToken","emailVerificationExpires"])delete result[field];
+  for(const field of ["passwordHash","refreshTokenHash","resetPasswordToken","resetPasswordExpires","emailVerificationToken","emailVerificationExpires","emailChangeTokenHash","emailChangeExpires"])delete result[field];
   return result;
 };
 UserSchema.set("toJSON",{transform:redactUserSecrets});

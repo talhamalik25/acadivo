@@ -19,6 +19,7 @@ import {
 } from "../utils/jwt.util";
 import { expireTrials } from "./trialLifecycle.service";
 import { LoginInput } from "../validators/auth.validator";
+import { AuditLog } from "../models/auditLog.model";
 
 export class AuthService {
   static async login(input: LoginInput, ipAddress: string = "127.0.0.1", userAgent: string = "Unknown") {
@@ -230,28 +231,130 @@ export class AuthService {
     };
   }
 
+  private static sessionTokens(user: any, tokenVersion: number, permissions: string[]) {
+    return {
+      accessToken: generateAccessToken({
+        userId: user._id.toString(),
+        tokenVersion,
+        email: user.email,
+        userType: user.userType,
+        schoolId: user.schoolId ? user.schoolId.toString() : null,
+        permissions,
+      }),
+      refreshToken: generateRefreshToken({ userId: user._id.toString(), tokenVersion }),
+    };
+  }
+
+  private static rolePermissions(user: any): string[] {
+    return user.roleId && typeof user.roleId === "object" ? (user.roleId as any).permissions || [] : [];
+  }
+
+  private static auditAccountAction(actor: any, action: string, details?: string, extra: any = {}) {
+    return AuditLog.create({
+      actorUserId: actor._id,
+      actorName: actor.name || "User",
+      actorEmail: actor.email || "",
+      actorRole: actor.userType || "USER",
+      action,
+      schoolId: actor.schoolId || undefined,
+      schoolName: extra.schoolName,
+      resource: "Account",
+      details,
+      ...extra.fields,
+    }).catch(() => undefined);
+  }
+
+  static smtpConfigured() {
+    const { SMTP_HOST, SMTP_USER, SMTP_PASS, FROM_EMAIL } = process.env;
+    return Boolean(
+      SMTP_HOST?.trim() && SMTP_USER?.trim() && SMTP_PASS?.trim() && FROM_EMAIL?.trim() &&
+      SMTP_USER.trim() !== "placeholder_user" && SMTP_PASS.trim() !== "placeholder_pass",
+    );
+  }
+
   static async changePassword(userId: string, currentPassword: string, newPassword: string) {
     return withoutBranchScope(async () => {
-      const user = await User.findById(userId).select("+passwordHash");
+      const user = await User.findById(userId).select("+passwordHash").populate("roleId");
       if (!user || !await comparePassword(currentPassword, user.passwordHash)) throw { statusCode: 400, message: "Current password is incorrect." };
       if (await comparePassword(newPassword, user.passwordHash)) throw { statusCode: 400, message: "Choose a different new password." };
-      const updated = await User.findOneAndUpdate({ _id: userId, passwordHash: user.passwordHash }, { $set: { passwordHash: await hashPassword(newPassword) }, $inc: { tokenVersion: 1 }, $unset: { refreshTokenHash: 1, resetPasswordToken: 1, resetPasswordExpires: 1 } });
+      const tokenVersion = (user.tokenVersion || 0) + 1;
+      const updated = await User.findOneAndUpdate({ _id: userId, passwordHash: user.passwordHash }, { $set: { passwordHash: await hashPassword(newPassword), tokenVersion }, $unset: { resetPasswordToken: 1, resetPasswordExpires: 1, emailChangeTokenHash: 1, emailChangeExpires: 1, pendingEmail: 1 } });
       if (!updated) throw { statusCode: 409, message: "Account changed. Sign in and try again." };
-      return { message: "Password changed successfully. Please sign in again." };
+      // The tokenVersion bump revokes every other session; issue a fresh pair so this session stays signed in.
+      const permissions = this.rolePermissions(user);
+      const { accessToken, refreshToken } = this.sessionTokens(user, tokenVersion, permissions);
+      await User.findByIdAndUpdate(userId, { $set: { refreshTokenHash: crypto.createHash("sha256").update(refreshToken).digest("hex") } });
+      await this.auditAccountAction(user, "PASSWORD_CHANGED", "Account password changed; other sessions revoked.");
+      sendEmailNotification({
+        to: user.email,
+        subject: "Your Acadivo password was changed",
+        greeting: "Hello " + (user.name || ""),
+        text: "Your account password was changed successfully. All other devices were signed out. If you did not make this change, contact your school administrator immediately.",
+      }).catch(() => undefined);
+      return { accessToken, refreshToken, message: "Password changed successfully. Other devices were signed out." };
     });
   }
 
   static async changeEmail(userId: string, currentPassword: string, newEmail: string) {
     return withoutBranchScope(async () => {
-      const user = await User.findById(userId).select("+passwordHash email");
+      if (!this.smtpConfigured()) throw { statusCode: 400, message: "Email verification is unavailable because outgoing email is not configured. Contact your administrator." };
+      const user = await User.findById(userId).select("+passwordHash email name");
       if (!user || !await comparePassword(currentPassword, user.passwordHash)) throw { statusCode: 400, message: "Current password is incorrect." };
       const email = newEmail.toLowerCase();
       if (email === user.email) throw { statusCode: 400, message: "This is already your account email." };
-      if (await User.exists({ email })) throw { statusCode: 409, message: "Another account already uses this email address." };
-      const updated = await User.findOneAndUpdate({ _id: userId, email: user.email }, { $set: { email } });
-      if (!updated) throw { statusCode: 409, message: "Account changed. Sign in and try again." };
-      return { message: `Account email updated to ${email}. Use it the next time you sign in.` };
+      const generic = { message: "If this email address is available, a verification link has been sent to it. The sign-in email changes only after you confirm the link." };
+      // Never reveal whether the address is already registered.
+      if (await User.exists({ email })) return generic;
+      const token = crypto.randomBytes(32).toString("hex");
+      await User.findByIdAndUpdate(userId, {
+        $set: {
+          pendingEmail: email,
+          emailChangeTokenHash: crypto.createHash("sha256").update(token).digest("hex"),
+          emailChangeExpires: new Date(Date.now() + 30 * 60 * 1000),
+        },
+      });
+      const sent = await sendEmailNotification({
+        to: email,
+        subject: "Confirm your new Acadivo sign-in email",
+        greeting: "Hello " + (user.name || ""),
+        text: "Confirm this address as your new Acadivo sign-in email. This link expires in 30 minutes and can only be used once. If you did not request this change, ignore this email — your current email stays unchanged.",
+        actionLabel: "Confirm New Email",
+        actionUrl: frontendLink(env.FRONTEND_URL, "/verify-email-change?token=" + encodeURIComponent(token), env.NODE_ENV === "production"),
+      });
+      if (!sent) {
+        await User.findByIdAndUpdate(userId, { $unset: { pendingEmail: 1, emailChangeTokenHash: 1, emailChangeExpires: 1 } });
+        throw { statusCode: 502, message: "The verification email could not be sent. Please try again later." };
+      }
+      await this.auditAccountAction(user, "EMAIL_CHANGE_REQUESTED", `Verification link sent to ${email}.`);
+      return generic;
     });
+  }
+
+  static async confirmEmailChange(token: string) {
+    return withoutBranchScope(async () => {
+      const hashed = crypto.createHash("sha256").update(String(token || "")).digest("hex");
+      const user = await User.findOne({ emailChangeTokenHash: hashed, emailChangeExpires: { $gt: new Date() } }).select("+emailChangeTokenHash +emailChangeExpires pendingEmail email name schoolId userType");
+      if (!user || !user.pendingEmail) throw { statusCode: 400, message: "This verification link is invalid or has expired. Request a new one from your account settings." };
+      if (await User.exists({ email: user.pendingEmail, _id: { $ne: user._id } })) throw { statusCode: 409, message: "This email address is now in use by another account." };
+      const previousEmail = user.email;
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id, emailChangeTokenHash: hashed },
+        { $set: { email: user.pendingEmail, isEmailVerified: true }, $unset: { pendingEmail: 1, emailChangeTokenHash: 1, emailChangeExpires: 1 } },
+      );
+      if (!updated) throw { statusCode: 409, message: "This verification link was already used." };
+      await this.auditAccountAction(user, "EMAIL_CHANGED", `Sign-in email changed from ${previousEmail} to ${user.pendingEmail}.`);
+      sendEmailNotification({
+        to: previousEmail,
+        subject: "Your Acadivo sign-in email was changed",
+        greeting: "Hello " + (user.name || ""),
+        text: `The sign-in email for your Acadivo account was changed to ${user.pendingEmail}. If you did not make this change, contact your school administrator immediately.`,
+      }).catch(() => undefined);
+      return { message: "Email updated successfully. Use the new address the next time you sign in." };
+    });
+  }
+
+  static emailStatus() {
+    return { configured: this.smtpConfigured() };
   }
 
   static async logout(userId: string) {

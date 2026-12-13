@@ -125,6 +125,30 @@ export class AuthController {
     return sendSuccess(res, { csrfToken }, "CSRF token issued.");
   }
 
+  static async changePassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await AuthService.changePassword(req.user!.userId, req.body.currentPassword, req.body.newPassword);
+      res.cookie("refreshToken", result.refreshToken, refreshCookieOptions(req));
+      const csrfToken = issueCsrfToken(req, res, true);
+      return sendSuccess(res, { accessToken: result.accessToken, csrfToken }, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async confirmEmailChange(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await AuthService.confirmEmailChange(req.body.token);
+      return sendSuccess(res, result, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static emailStatus(_req: Request, res: Response) {
+    return sendSuccess(res, AuthService.emailStatus(), "Email status retrieved.");
+  }
+
   static async getMe(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) {

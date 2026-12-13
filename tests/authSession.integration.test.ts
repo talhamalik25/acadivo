@@ -25,7 +25,7 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
     assert.equal(existing.length, 0, "Refusing to use a non-empty auth test database.");
     safeToDrop = true;
 
-    const [{ School }, { Role }, { User }, { Student }, { ClassModel }, { Subscription }, { hashPassword }, { createApp }, { ROLE_PERMISSION_MAP }, { UserType, UserStatus }, { SubscriptionPlan, SubscriptionStatus }] =
+    const [{ School }, { Role }, { User }, { Student }, { ClassModel }, { Subscription }, { hashPassword }, { createApp }, { AuthService }, { ROLE_PERMISSION_MAP }, { UserType, UserStatus }, { SubscriptionPlan, SubscriptionStatus }] =
       await Promise.all([
         import("../src/server/models/school.model"),
         import("../src/server/models/role.model"),
@@ -35,6 +35,7 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
         import("../src/server/models/subscription.model"),
         import("../src/server/utils/password.util"),
         import("../src/server/app"),
+        import("../src/server/services/auth.service"),
         import("../src/server/constants/permissions.constant"),
         import("../src/server/constants/roles.constant"),
         import("../src/server/constants/subscription.constant"),
@@ -120,6 +121,10 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
       }
       return { school, student, users };
     };
+
+    // Keep account-email tests deterministic: dotenv has already loaded .env during
+    // imports, so strip SMTP credentials now to prevent real delivery attempts.
+    for (const key of ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "FROM_EMAIL"]) delete process.env[key];
 
     const schoolA = await makeSchool("Fakeville Public School", "fakeville");
     const schoolB = await makeSchool("Exampleville Academy", "exampleville");
@@ -257,6 +262,196 @@ test("login per role, /auth/me, refresh, logout, CSRF and cross-tenant isolation
       body: "{}",
     });
     assert.ok(afterLogout.status === 401 || afterLogout.status === 400);
+
+    // --- Account security: password change keeps current session, revokes others ---
+    const pwTarget = schoolA.users.teacher;
+    const sessionOne = await login("teacher@fakeville.test");
+    const sessionTwo = await login("teacher@fakeville.test");
+    assert.equal(sessionOne.response.status, 200);
+    assert.equal(sessionTwo.response.status, 200);
+
+    const wrongPw = await fetch(`${base}/auth/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${sessionOne.body.data.accessToken}`,
+        Cookie: sessionOne.header,
+        "X-CSRF-Token": sessionOne.body.data.csrfToken,
+      },
+      body: JSON.stringify({ currentPassword: "not-the-password", newPassword: "brand-new-pass-1", confirmPassword: "brand-new-pass-1" }),
+    });
+    assert.equal(wrongPw.status, 400, "wrong current password rejected");
+
+    const reusePw = await fetch(`${base}/auth/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${sessionOne.body.data.accessToken}`,
+        Cookie: sessionOne.header,
+        "X-CSRF-Token": sessionOne.body.data.csrfToken,
+      },
+      body: JSON.stringify({ currentPassword: password, newPassword: password, confirmPassword: password }),
+    });
+    assert.equal(reusePw.status, 400, "current password reuse rejected");
+
+    const changePw = await fetch(`${base}/auth/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${sessionOne.body.data.accessToken}`,
+        Cookie: sessionOne.header,
+        "X-CSRF-Token": sessionOne.body.data.csrfToken,
+      },
+      body: JSON.stringify({ currentPassword: password, newPassword: "brand-new-pass-1", confirmPassword: "brand-new-pass-1" }),
+    });
+    const changePwBody = await changePw.json();
+    assert.equal(changePw.status, 200, "password change succeeds");
+    assert.equal(typeof changePwBody.data.accessToken, "string", "fresh access token issued");
+    const changePwCookies = parseCookies(changePw);
+    assert.match(changePwCookies.raw.find((l) => l.startsWith("refreshToken=")) || "", /refreshToken=/, "new refresh cookie set");
+    // The rotated session cookie set: fresh refresh token + the CSRF cookie from login.
+    const rotatedCookie = `acadivoCsrf=${sessionOne.body.data.csrfToken}; refreshToken=${changePwCookies.jar.refreshToken}`;
+
+    // The pre-change access token is dead (tokenVersion bumped).
+    const staleMe = await fetch(`${base}/auth/me`, {
+      headers: { Authorization: `Bearer ${sessionOne.body.data.accessToken}`, Origin: origin },
+    });
+    assert.equal(staleMe.status, 401, "old access token revoked after password change");
+
+    // The fresh token keeps this session alive.
+    const freshMe = await fetch(`${base}/auth/me`, {
+      headers: { Authorization: `Bearer ${changePwBody.data.accessToken}`, Origin: origin, Cookie: rotatedCookie },
+    });
+    assert.equal(freshMe.status, 200, "current session survives password change");
+
+    // The other session cannot refresh (its tokenVersion is stale).
+    const otherRefresh = await fetch(`${base}/auth/refresh-token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Cookie: sessionTwo.header,
+        "X-CSRF-Token": sessionTwo.body.data.csrfToken,
+      },
+      body: "{}",
+    });
+    assert.equal(otherRefresh.status, 401, "other sessions revoked after password change");
+
+    // --- Email change: request requires SMTP, confirm requires valid single-use token ---
+    const emailReq = await fetch(`${base}/auth/change-email`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${changePwBody.data.accessToken}`,
+        Cookie: rotatedCookie,
+        "X-CSRF-Token": changePwBody.data.csrfToken,
+      },
+      body: JSON.stringify({ newEmail: "teacher-new@fakeville.test", currentPassword: "brand-new-pass-1" }),
+    });
+    const emailReqBody = await emailReq.json();
+    assert.equal(AuthService.smtpConfigured(), false, "test env has no SMTP");
+    assert.equal(emailReq.status, 400, "email change refused when SMTP is not configured");
+    assert.match(emailReqBody.message, /unavailable|not configured/i);
+
+    const badConfirm = await fetch(`${base}/auth/confirm-email-change`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify({ token: "0".repeat(64) }),
+    });
+    assert.equal(badConfirm.status, 400, "invalid email-change token rejected");
+
+    // Direct confirm path: a pending change only applies with the matching token.
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    await User.updateOne(
+      { _id: pwTarget._id },
+      { $set: { pendingEmail: "teacher-new@fakeville.test", emailChangeTokenHash: crypto.createHash("sha256").update(rawToken).digest("hex"), emailChangeExpires: new Date(Date.now() + 600000) } },
+    );
+    const wrongTokenResult = await AuthService.confirmEmailChange("f".repeat(64)).then(() => "applied").catch((e: any) => e?.statusCode);
+    assert.equal(wrongTokenResult, 400, "wrong token cannot confirm email change");
+    const confirmed = await AuthService.confirmEmailChange(rawToken);
+    assert.match(confirmed.message, /updated/i);
+    const teacherAfter = await User.findById(pwTarget._id).select("email").lean();
+    assert.equal((teacherAfter as any).email, "teacher-new@fakeville.test", "email applied only after token confirm");
+    const reused = await AuthService.confirmEmailChange(rawToken).then(() => "applied").catch(() => "rejected");
+    assert.equal(reused, "rejected", "email-change token is single-use");
+
+    // adminA was logged out earlier; sign in again for the theme checks.
+    const adminA2 = await login("admin@fakeville.test");
+    assert.equal(adminA2.response.status, 200);
+
+    // The teacher's password was changed above; sign in with the new one.
+    const teacherLoginRes = await fetch(`${base}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify({ email: "teacher-new@fakeville.test", password: "brand-new-pass-1" }),
+    });
+    const teacherLoginBody = await teacherLoginRes.json();
+    const teacherCookies = parseCookies(teacherLoginRes);
+    assert.equal(teacherLoginRes.status, 200, "teacher can sign in with new password");
+    const teacherSession = { body: teacherLoginBody, header: teacherCookies.header };
+
+    // --- Portal theme: validation, permission gate, tenant isolation ---
+    const themeBad = await fetch(`${base}/schools/theme`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${adminA2.body.data.accessToken}`,
+        Cookie: adminA2.header,
+        "X-CSRF-Token": adminA2.body.data.csrfToken,
+      },
+      body: JSON.stringify({ color: "red" }),
+    });
+    assert.equal(themeBad.status, 400, "invalid hex rejected");
+
+    const themeDenied = await fetch(`${base}/schools/theme`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${teacherSession.body.data.accessToken}`,
+        Cookie: teacherSession.header,
+        "X-CSRF-Token": teacherSession.body.data.csrfToken,
+      },
+      body: JSON.stringify({ color: "#1e3a8a" }),
+    });
+    assert.equal(themeDenied.status, 403, "teacher without settings.update cannot set theme");
+
+    const themeSet = await fetch(`${base}/schools/theme`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${adminA2.body.data.accessToken}`,
+        Cookie: adminA2.header,
+        "X-CSRF-Token": adminA2.body.data.csrfToken,
+      },
+      body: JSON.stringify({ color: "#1E3A8A" }),
+    });
+    assert.equal(themeSet.status, 200, "admin sets theme");
+    const schoolAAfter = await School.findById(schoolA.school._id).select("portalThemeColor").lean();
+    assert.equal((schoolAAfter as any).portalThemeColor, "#1e3a8a", "theme stored normalized lowercase");
+    const schoolBBefore = await School.findById(schoolB.school._id).select("portalThemeColor").lean();
+    assert.equal((schoolBBefore as any).portalThemeColor, undefined, "other school's theme untouched");
+
+    const themeReset = await fetch(`${base}/schools/theme`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        Authorization: `Bearer ${adminA2.body.data.accessToken}`,
+        Cookie: adminA2.header,
+        "X-CSRF-Token": adminA2.body.data.csrfToken,
+      },
+      body: JSON.stringify({ color: null }),
+    });
+    assert.equal(themeReset.status, 200, "theme reset accepted");
+    const schoolAReset = await School.findById(schoolA.school._id).select("portalThemeColor").lean();
+    assert.equal((schoolAReset as any).portalThemeColor, undefined, "theme cleared on reset");
   } finally {
     if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
     if (safeToDrop) await database.dropDatabase();

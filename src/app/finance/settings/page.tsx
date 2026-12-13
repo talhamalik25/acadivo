@@ -7,6 +7,7 @@ import {ReceiptSlipSettings} from "@/components/ReceiptSlipSettings";
 import { useState, useEffect } from "react";
 import { Settings, CheckCircle2, DollarSign, Calendar, Building2, Save } from "lucide-react";
 import { financeApi } from "@/lib/financeApi";
+import AccountSecurity from "@/components/AccountSecurity";
 
 export default function FinanceSettingsPage() {
   const [currency, setCurrency] = useState("PKR");
@@ -196,6 +197,14 @@ export default function FinanceSettingsPage() {
       </form>
 
       <ReceiptSlipSettings />
+
+      <div className="pt-4 border-t border-zinc-200">
+        <h2 className="text-sm font-bold text-zinc-950 flex items-center gap-2 pb-3">
+          <Settings className="h-4 w-4 text-school-primary" />
+          My account security
+        </h2>
+        <AccountSecurity />
+      </div>
     </div>
   );
 }
