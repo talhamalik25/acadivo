@@ -20,6 +20,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { code: "students.create", module: "Students", description: "Register new student records" },
   { code: "students.update", module: "Students", description: "Update student profiles" },
   { code: "students.delete", module: "Students", description: "Archive or delete student records" },
+  { code: "academics.promote", module: "Academics", description: "Promote, repeat or mark students as left during session rollover" },
 
 
   { code: "teachers.view", module: "Teachers", description: "View teacher directory & specialization" },

@@ -20,6 +20,7 @@ export interface IFeeStructure extends Document {
   libraryFee: number;
   computerFee: number;
   customCharges?: Array<{ label: string; amount: number; billingFrequency?: typeof FEE_BILLING_FREQUENCIES[number]; billingMonth?: number; billingMonths?: number[]; componentType?: "LAB_FEE" | "ANNUAL_CHARGE" | "OTHER" }>;
+  sessionStartCharges?: Array<{ headKey: string; label: string; amount: number; optional?: boolean; installments?: Array<{ label: string; amountPKR: number; dueDate?: Date }> }>;
   otherCharges: number;
   totalMonthlyFee: number;
   defaultDiscount?: number;
@@ -69,6 +70,13 @@ const FeeStructureSchema = new Schema<IFeeStructure>(
       billingMonth: { type: Number, min: 1, max: 12 },
       billingMonths: [{ type: Number, min: 1, max: 12 }],
       componentType: { type: String, enum: ["LAB_FEE", "ANNUAL_CHARGE", "OTHER"], default: "OTHER" },
+    }],
+    sessionStartCharges: [{
+      headKey: { type: String, required: true, maxlength: 40 },
+      label: { type: String, required: true, maxlength: 80 },
+      amount: { type: Number, min: 0, required: true },
+      optional: { type: Boolean, default: false },
+      installments: [{ label: { type: String, maxlength: 60 }, amountPKR: { type: Number, min: 0 }, dueDate: Date }],
     }],
     otherCharges: { type: Number, min: 0, default: 0 },
     totalMonthlyFee: { type: Number, min: 0, required: true },
@@ -247,6 +255,11 @@ export interface IFeeChallan extends Document {
   paidAmountPKR: number;
   remainingAmountPKR: number;
   status: "PAID" | "PENDING" | "PARTIAL" | "OVERDUE" | "ZERO_BALANCE" | "VOIDED";
+  voucherKind?: "MONTHLY" | "SESSION_START";
+  sessionStartKey?: string;
+  feeHeadLines?: Array<{ headKey: string; label: string; amountPKR: number; discountPKR?: number; waived?: boolean; optional?: boolean; installmentIndex?: number; installmentTotal?: number }>;
+  voucherSettingsSnapshot?: any;
+  issuedByName?: string;
   paymentMethod?: "Cash" | "Bank Transfer" | "Online" | "Cheque" | "Other";
   paidDate?: Date;
   receiptNumber?: string;
@@ -342,6 +355,20 @@ const FeeChallanSchema = new Schema<IFeeChallan>(
     isVoided: { type: Boolean, default: false },
     voidReason: { type: String },
     voidedAt: { type: Date },
+    voucherKind: { type: String, enum: ["MONTHLY", "SESSION_START"] },
+    sessionStartKey: { type: String, maxlength: 120 },
+    feeHeadLines: [{
+      headKey: { type: String, required: true, maxlength: 40 },
+      label: { type: String, required: true, maxlength: 80 },
+      amountPKR: { type: Number, min: 0, required: true },
+      discountPKR: { type: Number, min: 0 },
+      waived: { type: Boolean },
+      optional: { type: Boolean },
+      installmentIndex: { type: Number, min: 1 },
+      installmentTotal: { type: Number, min: 1 },
+    }],
+    voucherSettingsSnapshot: { type: Schema.Types.Mixed },
+    issuedByName: { type: String, maxlength: 160 },
   },
   { timestamps: true }
 );
@@ -381,6 +408,12 @@ FeeChallanSchema.add({previousBalanceInformational:Boolean,issuedTotalPKR:Number
 FeeChallanSchema.add({lateFineAdjustments:[{collectionId:{type:String,required:true},originalFinePKR:{type:Number,min:0,required:true},adjustedFinePKR:{type:Number,min:0,required:true},waivedPKR:{type:Number,min:0,required:true},dynamicWaivedPKR:{type:Number,min:0,default:0},storedWaivedPKR:{type:Number,min:0,default:0},reason:{type:String,trim:true,maxlength:500,required:true},authorizedUserId:{type:String,required:true},authorizedUserName:{type:String,required:true},adjustedAt:{type:Date,required:true}}]});
 FeeChallanSchema.add({approvedDiscountPKR:{type:Number,min:0,default:0},approvedFineWaiverPKR:{type:Number,min:0,default:0},issuedFeeBreakdown:Schema.Types.Mixed,feeAdjustments:[{collectionId:{type:String,required:true},type:{type:String,enum:["DISCOUNT","FINE_WAIVER"],required:true},originalAmountPKR:{type:Number,min:0,required:true},amountPKR:{type:Number,min:0,required:true},reason:{type:String,trim:true,maxlength:500,required:true},authorizedUserId:{type:String,required:true},authorizedUserName:{type:String,required:true},adjustedAt:{type:Date,required:true}}]});
 FeeChallanSchema.index({ schoolId: 1, challanNumber: 1 }, { unique: true });
+// One session-start voucher per student per session scope — hard duplicate prevention.
+FeeChallanSchema.index(
+  { schoolId: 1, studentId: 1, sessionStartKey: 1 },
+  { unique: true, partialFilterExpression: { voucherKind: "SESSION_START", sessionStartKey: { $type: "string" } }, name: "uniq_session_start_voucher" },
+);
+FeeChallanSchema.index({ schoolId: 1, voucherKind: 1, academicSession: 1, classId: 1 }, { name: "idx_voucher_kind_session_class" });
 
 FeeChallanSchema.plugin(branchScoped);
 export const FeeChallan = mongoose.models.FeeChallan || mongoose.model<IFeeChallan>("FeeChallan", FeeChallanSchema);

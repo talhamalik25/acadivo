@@ -58,6 +58,23 @@ export interface ISchool extends Document {
     unpaidBalancesCarryForward?: boolean;
   };
   adminNotes?: string;
+  voucherSettings?: {
+    feeHeadsV2Enabled?: boolean;
+    feeHeads?: Array<{
+      key: string;
+      label: string;
+      type: "RECURRING_MONTHLY" | "ONE_TIME_SESSION_START" | "ONE_TIME_ADMISSION" | "ANNUAL" | "CUSTOM";
+      optional?: boolean;
+      active?: boolean;
+      displayOrder?: number;
+    }>;
+    newAdmissionCourseCopies?: "OPTIONAL" | "REQUIRED";
+    midSessionAdmission?: "FULL" | "PRORATED" | "MANUAL";
+    voucherCopies?: 2 | 3 | 4;
+    voucherLabels?: string[];
+    paymentInstructions?: string;
+    autoGenerateOnAdmission?: boolean;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -127,6 +144,23 @@ const SchoolSchema = new Schema<ISchool>(
       unpaidBalancesCarryForward: { type: Boolean, default: true },
     },
     adminNotes: { type: String, maxlength: 2000 },
+    voucherSettings: {
+      feeHeadsV2Enabled: { type: Boolean, default: false },
+      feeHeads: [{
+        key: { type: String, required: true, maxlength: 40 },
+        label: { type: String, required: true, maxlength: 80 },
+        type: { type: String, enum: ["RECURRING_MONTHLY", "ONE_TIME_SESSION_START", "ONE_TIME_ADMISSION", "ANNUAL", "CUSTOM"], default: "CUSTOM" },
+        optional: { type: Boolean, default: false },
+        active: { type: Boolean, default: true },
+        displayOrder: { type: Number, default: 0 },
+      }],
+      newAdmissionCourseCopies: { type: String, enum: ["OPTIONAL", "REQUIRED"], default: "OPTIONAL" },
+      midSessionAdmission: { type: String, enum: ["FULL", "PRORATED", "MANUAL"], default: "FULL" },
+      voucherCopies: { type: Number, enum: [2, 3, 4], default: 3 },
+      voucherLabels: [{ type: String, maxlength: 60 }],
+      paymentInstructions: { type: String, maxlength: 1000 },
+      autoGenerateOnAdmission: { type: Boolean, default: false },
+    },
   },
   { timestamps: true }
 );

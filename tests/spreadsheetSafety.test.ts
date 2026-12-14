@@ -7,7 +7,7 @@ test("safeSpreadsheet neutralizes formula-leading strings", () => {
   for (const payload of ["=cmd|'/c calc'!A1", "+1+1", "-2+3", "@SUM(1)", "  =HYPERLINK(\"http://x\")"]) {
     const out = safeSpreadsheet(payload);
     assert.equal(typeof out, "string");
-    assert.ok(out.startsWith("'"), `expected '${payload}' to be prefixed`);
+    assert.ok((out as string).startsWith("'"), `expected '${payload}' to be prefixed`);
   }
   assert.equal(safeSpreadsheet("Ahmed Raza"), "Ahmed Raza");
   assert.equal(safeSpreadsheet("="), "'=");

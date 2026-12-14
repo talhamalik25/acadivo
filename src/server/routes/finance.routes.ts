@@ -36,6 +36,7 @@ import {
   AnnualChargeAssignmentSchema,
 } from "../validators/domain.validator";
 import { AnnualChargeService } from "../services/annualCharge.service";
+import sessionStartRoutes from "./sessionStart.routes";
 
 const router = Router();
 
@@ -639,5 +640,8 @@ router.post(
   validate(VoidReasonSchema),
   FinanceController.voidExpense,
 );
+
+// Session-start vouchers (fee-head system) — additive, flag-gated per school.
+router.use("/session-vouchers", sessionStartRoutes);
 
 export default router;

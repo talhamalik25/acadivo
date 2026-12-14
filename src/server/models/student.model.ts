@@ -64,6 +64,18 @@ export interface IStudent extends Document {
     changedAt: Date;
     previousFeeStructureTitle?: string;
   }>;
+  sessionStartOverrides?: Array<{
+    academicSessionId?: mongoose.Types.ObjectId;
+    academicSession?: string;
+    headKey: string;
+    action: "WAIVE" | "OPT_OUT" | "DISCOUNT";
+    discountType?: "FIXED" | "PERCENTAGE";
+    discountValue?: number;
+    reason: string;
+    setByUserId?: mongoose.Types.ObjectId;
+    setByName?: string;
+    setAt?: Date;
+  }>;
   parentInfo: {
     fatherName: string;
     fatherPhone: string;
@@ -183,6 +195,18 @@ const StudentSchema = new Schema<IStudent>(
       relation: { type: String, required: true },
     },
     documents: [{ title: String, url: String }],
+    sessionStartOverrides: [{
+      academicSessionId: { type: Schema.Types.ObjectId, ref: "AcademicSession" },
+      academicSession: { type: String, trim: true, maxlength: 120 },
+      headKey: { type: String, required: true, maxlength: 40 },
+      action: { type: String, enum: ["WAIVE", "OPT_OUT", "DISCOUNT"], required: true },
+      discountType: { type: String, enum: ["FIXED", "PERCENTAGE"] },
+      discountValue: { type: Number, min: 0 },
+      reason: { type: String, required: true, trim: true, maxlength: 500 },
+      setByUserId: { type: Schema.Types.ObjectId, ref: "User" },
+      setByName: { type: String, trim: true, maxlength: 160 },
+      setAt: { type: Date },
+    }],
     status: {
       type: String,
       enum: [
