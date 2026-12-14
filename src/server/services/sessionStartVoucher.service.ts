@@ -179,9 +179,12 @@ export async function buildVoucherPreview(
 
   const isNewAdmission = opts.isNewAdmission === true;
   const lines: BuiltLine[] = [];
+  // Any active head may carry a session-start amount via the structure's
+  // sessionStartCharges; admission-only heads (ADMISSION, first TUITION)
+  // are restricted to new-admission vouchers.
   const relevantHeads = settings.feeHeads.filter((h) => h.active && (
-    h.type === "ONE_TIME_SESSION_START" ||
-    (isNewAdmission && (h.type === "ONE_TIME_ADMISSION" || h.key === "ADMISSION" || h.type === "RECURRING_MONTHLY" && h.key === "TUITION"))
+    h.type !== "ONE_TIME_ADMISSION" && h.type !== "RECURRING_MONTHLY" ||
+    (isNewAdmission && (h.type === "ONE_TIME_ADMISSION" || h.key === "TUITION"))
   ));
 
   // Mid-session admission proration applies to session-start one-time heads and first tuition.
@@ -208,7 +211,7 @@ export async function buildVoucherPreview(
     } else {
       const charge = structureCharges.find((c: any) => c.headKey === head.key);
       if (!charge) {
-        if (head.type === "ONE_TIME_SESSION_START" || (isNewAdmission && head.type === "ONE_TIME_ADMISSION")) {
+        if (head.type === "ONE_TIME_SESSION_START" || head.type === "ONE_TIME_ADMISSION" || (isNewAdmission && head.key === "TUITION")) {
           warnings.push(`No amount configured for "${head.label}" on ${structure.title}.`);
         }
         continue;
