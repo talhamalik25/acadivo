@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FEE_BILLING_FREQUENCIES } from "../../lib/fee-frequency";
+import { SessionStartChargeSchema } from "./sessionStart.validator";
 
 const text = (label: string, min = 1) =>
   z
@@ -344,6 +345,7 @@ export const FeeStructureSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["billingMonths"], message: "Billing months must be unique." });
     }
   })).max(12).optional(),
+  sessionStartCharges: z.array(SessionStartChargeSchema).max(20).optional(),
   title: text("Fee structure title"),
   structureType: z.string().trim().optional(),
   isDefault: z.boolean().optional(),

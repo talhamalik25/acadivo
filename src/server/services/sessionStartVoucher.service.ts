@@ -209,7 +209,11 @@ export async function buildVoucherPreview(
       amount = Number(structure.tuitionFee) || 0;
       label = `${head.label} (first month)`;
     } else {
-      const charge = structureCharges.find((c: any) => c.headKey === head.key);
+      let charge = structureCharges.find((c: any) => c.headKey === head.key);
+      // The legacy per-structure admissionFee doubles as the ADMISSION head amount.
+      if (!charge && head.key === "ADMISSION" && Number(structure.admissionFee) > 0) {
+        charge = { headKey: "ADMISSION", label: head.label, amount: Number(structure.admissionFee) };
+      }
       if (!charge) {
         if (head.type === "ONE_TIME_SESSION_START" || head.type === "ONE_TIME_ADMISSION" || (isNewAdmission && head.key === "TUITION")) {
           warnings.push(`No amount configured for "${head.label}" on ${structure.title}.`);
