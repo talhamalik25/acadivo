@@ -25,6 +25,7 @@ import { StatCard } from "@/components/finance-overview/StatCard";
 import { StatusDonut } from "@/components/finance-overview/StatusDonut";
 import { TrendChart, TrendPoint } from "@/components/finance-overview/TrendChart";
 import { FINANCE_TOKENS } from "@/components/finance-overview/tokens";
+import SessionStartSummaryCard from "@/components/SessionStartSummaryCard";
 
 type DateRangePreset = "today" | "week" | "month" | "term" | "custom";
 
@@ -315,6 +316,8 @@ export default function SchoolFinanceDashboard() {
               subtext="Collected minus recorded expenses"
             />
           </section>
+
+          <SessionStartSummaryCard />
 
           {/* Charts Section */}
           <section aria-label="Collection and challan analytics" className="grid gap-4 lg:grid-cols-2">

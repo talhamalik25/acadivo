@@ -39,6 +39,9 @@ router.get("/challans", requireUserType(...allowedRoles), requirePermission("fee
   limit: z.coerce.number().int().min(1).max(100).default(25),
 }).strict(), "query"), SessionStartController.listChallans);
 
+router.get("/summary", requireUserType(...allowedRoles), requirePermission("fees.view"), SessionStartController.summary);
+router.get("/challans/:challanId/print-data", requireUserType(...allowedRoles), requirePermission("fees.view"), SessionStartController.voucherPrintData);
+
 // Promotion endpoints live under the same prefix for a single mount, but are
 // gated by the academic permission — finance roles cannot promote students.
 router.post("/promotion/preview", requireUserType(...allowedRoles), requirePermission("academics.promote"), voucherLimiter, validate(PromotionPreviewSchema), SessionStartController.promotionPreview);

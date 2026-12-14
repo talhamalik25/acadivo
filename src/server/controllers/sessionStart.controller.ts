@@ -7,6 +7,8 @@ import {
   createGenerationJob,
   getJob,
   listSessionStartChallans,
+  getVoucherPrintData,
+  getVoucherSummary,
   normalizeVoucherSettings,
 } from "../services/sessionStartVoucher.service";
 import { previewPromotion, confirmPromotion } from "../services/promotion.service";
@@ -66,6 +68,18 @@ export class SessionStartController {
   static async listChallans(req: Request, res: Response, next: NextFunction) {
     try {
       return sendSuccess(res, await listSessionStartChallans(String(req.user!.schoolId), ((req as any).validatedQuery || req.query) as any), "Session-start challans loaded.");
+    } catch (e) { next(e); }
+  }
+
+  static async summary(req: Request, res: Response, next: NextFunction) {
+    try {
+      return sendSuccess(res, await getVoucherSummary(String(req.user!.schoolId)), "Voucher summary.");
+    } catch (e) { next(e); }
+  }
+
+  static async voucherPrintData(req: Request, res: Response, next: NextFunction) {
+    try {
+      return sendSuccess(res, await getVoucherPrintData(String(req.user!.schoolId), String(req.params.challanId)), "Voucher data loaded.");
     } catch (e) { next(e); }
   }
 

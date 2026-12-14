@@ -122,7 +122,7 @@ export default function VoucherSettingsCard() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold">Course &amp; Copies for new admissions
               <select className={controlClass} value={form.newAdmissionCourseCopies} disabled={!canUpdate} onChange={(e) => setForm({ ...form, newAdmissionCourseCopies: e.target.value })}>
-                <option value="OPTIONAL">Optional (parent's choice)</option>
+                <option value="OPTIONAL">Optional (parent&rsquo;s choice)</option>
                 <option value="REQUIRED">Required</option>
               </select>
             </label>

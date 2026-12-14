@@ -560,6 +560,61 @@ export async function issueVoucherNow(schoolId: string, studentId: string, actor
   return { ...result, challan };
 }
 
+export async function getVoucherPrintData(schoolId: string, challanId: string) {
+  const settings = await getSchoolVoucherSettings(schoolId);
+  assertVoucherEnabled(settings);
+  const challan: any = await FeeChallan.findOne({ _id: challanId, schoolId, voucherKind: SESSION_START_VOUCHER_KIND }).lean();
+  if (!challan || challan.isVoided) throw { statusCode: 404, message: "Session-start voucher not found." };
+  const { SchoolService } = await import("./school.service");
+  const profile: any = await SchoolService.getSchoolProfile(schoolId);
+  const snapshot = challan.voucherSettingsSnapshot || {};
+  return {
+    schoolName: profile?.name || "",
+    schoolAddress: profile?.address || "",
+    schoolPhone: profile?.phone || "",
+    schoolLogoUrl: profile?.logoUrl || "",
+    challanNumber: challan.challanNumber,
+    issueDate: challan.createdAt,
+    dueDate: challan.dueDate,
+    studentName: challan.studentName,
+    fatherName: challan.fatherName,
+    className: challan.className,
+    sectionName: challan.sectionName,
+    academicSession: challan.academicSession,
+    lines: (challan.feeHeadLines || []).map((l: any) => ({ label: l.label, amountPKR: l.amountPKR, discountPKR: l.discountPKR, waived: l.waived, optional: l.optional })),
+    previousBalance: challan.previousBalanceInformational ? challan.previousBalance : 0,
+    totalPKR: challan.totalAmountPKR,
+    discountPKR: challan.feeBreakdown?.discount || 0,
+    paymentInstructions: settings.paymentInstructions || profile?.bankDetails?.instructions || "",
+    copies: (snapshot.voucherCopies as 2 | 3 | 4) || settings.voucherCopies,
+    copyLabels: (snapshot.labels as string[]) || settings.voucherLabels,
+  };
+}
+
+export async function getVoucherSummary(schoolId: string) {
+  const settings = await getSchoolVoucherSettings(schoolId);
+  assertVoucherEnabled(settings);
+  const rows: any[] = await FeeChallan.aggregate([
+    { $match: { schoolId: new mongoose.Types.ObjectId(schoolId), voucherKind: SESSION_START_VOUCHER_KIND, isVoided: { $ne: true } } },
+    { $group: {
+      _id: null,
+      generated: { $sum: 1 },
+      collectedPKR: { $sum: "$paidAmountPKR" },
+      pendingPKR: { $sum: { $cond: [{ $in: ["$status", ["PENDING", "PARTIAL", "OVERDUE"]] }, "$remainingAmountPKR", 0] } },
+      paidCount: { $sum: { $cond: [{ $eq: ["$status", "PAID"] }, 1, 0] } },
+      pendingCount: { $sum: { $cond: [{ $in: ["$status", ["PENDING", "PARTIAL", "OVERDUE"]] }, 1, 0] } },
+    } },
+  ]);
+  const r = rows[0] || {};
+  return {
+    generated: Number(r.generated) || 0,
+    collectedCount: Number(r.paidCount) || 0,
+    pendingCount: Number(r.pendingCount) || 0,
+    collectedPKR: Math.round(Number(r.collectedPKR || 0) * 100) / 100,
+    pendingPKR: Math.round(Number(r.pendingPKR || 0) * 100) / 100,
+  };
+}
+
 export async function listSessionStartChallans(schoolId: string, query: {
   academicSession?: string; classId?: string; sectionId?: string; status?: string;
   page: number; limit: number;

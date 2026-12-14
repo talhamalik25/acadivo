@@ -12,7 +12,9 @@ export const sessionStartApi = {
   },
   preview: (payload: any) => apiFetch(`${base}/preview`, { method: "POST", body: JSON.stringify(payload) }),
   generate: (payload: any) => apiFetch(`${base}/generate`, { method: "POST", body: JSON.stringify(payload) }),
+  summary: () => apiFetch(`${base}/summary`),
   jobStatus: (jobId: string) => apiFetch(`${base}/jobs/${encodeURIComponent(jobId)}`),
+  voucherPrintData: (challanId: string) => apiFetch(`${base}/challans/${encodeURIComponent(challanId)}/print-data`),
   listChallans: (params: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));

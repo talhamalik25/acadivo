@@ -5,7 +5,8 @@ import { apiFetch } from "@/lib/api";
 import { sessionStartApi } from "@/lib/sessionStartApi";
 import { financeApi } from "@/lib/financeApi";
 import { useAuth } from "@/lib/auth-context";
-import { GraduationCap, Printer, RefreshCw } from "lucide-react";
+import { GraduationCap, Printer, RefreshCw, X } from "lucide-react";
+import FeeVoucher from "./FeeVoucher";
 
 const pkr = (n: number) => `PKR ${Number(n || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const controlClass =
@@ -108,15 +109,14 @@ export default function SessionStartVouchers() {
   };
 
   const printVoucher = async (challanId: string) => {
+    setError("");
     try {
-      const response = await financeApi.downloadBulkChallansPdf({ challanIds: [challanId] });
-      const bytes = Uint8Array.from(atob(response.data.file), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const a = document.createElement("a"); a.href = url; a.download = "session-voucher.pdf"; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e: any) { setError(e?.message || "Print failed."); }
+      const r = await sessionStartApi.voucherPrintData(challanId);
+      setVoucherPrint(r.data);
+    } catch (e: any) { setError(e?.message || "Unable to load voucher."); }
   };
 
+  const [voucherPrint, setVoucherPrint] = useState<any>(null);
   const [issued, setIssued] = useState<any[]>([]);
   useEffect(() => {
     if (enabled !== true) return;
@@ -271,6 +271,23 @@ export default function SessionStartVouchers() {
           </div>
         )}
       </section>
+
+      {voucherPrint && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Session-start voucher print">
+          <div className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+            <header className="flex items-center justify-between border-b px-4 py-3">
+              <h3 className="text-sm font-semibold text-neutral-900">Voucher — {voucherPrint.challanNumber}</h3>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => window.print()} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700">Print</button>
+                <button type="button" onClick={() => setVoucherPrint(null)} aria-label="Close" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100"><X size={16} /></button>
+              </div>
+            </header>
+            <div className="voucher-print-root overflow-y-auto bg-neutral-100 p-4">
+              <FeeVoucher data={voucherPrint} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {issued.length > 0 && (
         <section className="rounded-xl border border-neutral-200 bg-white shadow-xs">
