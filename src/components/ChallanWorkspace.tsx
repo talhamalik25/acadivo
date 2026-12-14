@@ -2,6 +2,7 @@
 import { RecordFilters, matchesRecordSearch } from "./RecordFilters";
 import { challanPrintGroups } from "@/lib/fee-math";
 import { useCallback, useEffect, useRef, useState } from "react";
+import SessionStartVouchers from "./SessionStartVouchers";
 import { apiFetch } from "@/lib/api";
 import { financeApi } from "@/lib/financeApi";
 import { useAuth } from "@/lib/auth-context";
@@ -49,12 +50,15 @@ const challanStatusBadgeClass = (status: string) => {
   if (status === "OVERDUE") return "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20";
   return "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-500/20";
 };
-export default function ChallanWorkspace({ initialTab = "generated" }: { initialTab?: "generated" | "generate" }) {
+export default function ChallanWorkspace({ initialTab = "generated" }: { initialTab?: "generated" | "generate" | "session-start" }) {
   const [pdfUrl, setPdfUrl] = useState("");
   const [pdfReady, setPdfReady] = useState(false);
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [activeTab,setActiveTab]=useState<"generated"|"generate">(initialTab);
+  const [activeTab,setActiveTab]=useState<"generated"|"generate"|"session-start">(initialTab);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "session-start") setActiveTab("session-start");
+  }, []);
   const [directoryOptionsReady,setDirectoryOptionsReady]=useState(false);
   const [directoryFilters,setDirectoryFilters]=useState({academicSession:"ALL",month:"ALL",classCategoryId:"ALL",classId:"ALL",sectionId:"ALL",status:"ALL",search:""});
   const [directoryRows,setDirectoryRows]=useState<any[]>([]);
@@ -449,6 +453,19 @@ export default function ChallanWorkspace({ initialTab = "generated" }: { initial
         >
           Generate monthly fees
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "session-start"}
+          onClick={() => setActiveTab("session-start")}
+          className={`rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+            activeTab === "session-start"
+              ? "bg-red-600 text-white shadow-xs"
+              : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
+          }`}
+        >
+          Session-start vouchers
+        </button>
       </div>
 
       {error && (
@@ -476,6 +493,8 @@ export default function ChallanWorkspace({ initialTab = "generated" }: { initial
           )}
         </div>
       )}
+
+      {activeTab === "session-start" && <SessionStartVouchers />}
 
       {activeTab === "generated" && (
         <div className="space-y-4">
