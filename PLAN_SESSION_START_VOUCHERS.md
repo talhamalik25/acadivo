@@ -108,3 +108,23 @@ local DB only, refuses remote URIs.
 - Partial unique index creation on large collections — run at deploy, monitor.
 - Scope is large; phases land as independent commits; anything unfinished is
   reported as TODO, never silently stubbed in prod paths.
+
+
+## Implementation status (2026-12-14)
+
+DONE: flag + settings, fee heads, per-structure sessionStartCharges, voucher
+engine (worklist/preview/chunked idempotent job), unique dedupe index,
+promotion preview/confirm with lifecycle events + LEFT voucher voiding,
+session-start tab UI, FeeVoucher A4 print, overview card, sidebar polish,
+integration tests (flag gate, idempotency, promotion, tenant isolation,
+finance 403).
+
+TODO (not implemented): admission "Select fee items" UI step +
+selectedFeeItems persistence (engine supports isNewAdmission + overrides;
+issueVoucherNow exists but is not yet wired into the admission flow),
+challans-tab voucherKind filter + bulk reprint/void UI, copy-structure-from-
+previous-session helper, installment-plan UI (schema supports installments;
+generation does not split — existing part-payment covers collection),
+per-student override editor in worklist UI (API supports studentOverrides),
+sibling discount, Urdu amount-in-words, QR verification, import mapping for
+legacy COURSE/COPIES SET/OTHER columns, mid-session MANUAL pricing editor.
