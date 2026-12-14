@@ -273,18 +273,64 @@ export default function SessionStartVouchers() {
       </section>
 
       {voucherPrint && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Session-start voucher print">
-          <div className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-            <header className="flex items-center justify-between border-b px-4 py-3">
-              <h3 className="text-sm font-semibold text-neutral-900">Voucher — {voucherPrint.challanNumber}</h3>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => window.print()} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700">Print</button>
-                <button type="button" onClick={() => setVoucherPrint(null)} aria-label="Close" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100"><X size={16} /></button>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Session-start voucher ${voucherPrint.challanNumber}`}
+          onKeyDown={(e) => { if (e.key === "Escape") setVoucherPrint(null); }}
+        >
+          <div className="flex max-h-[95dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-black/10 sm:rounded-3xl">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-100 bg-neutral-50/80 px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600/10 text-red-600">
+                  <GraduationCap className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold text-neutral-900">
+                    {voucherPrint.studentName}
+                    <span className="ml-2 font-mono text-xs font-semibold text-neutral-500">{voucherPrint.challanNumber}</span>
+                  </h3>
+                  <p className="truncate text-xs text-neutral-500">
+                    {[voucherPrint.className, voucherPrint.sectionName, voucherPrint.academicSession].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
+                >
+                  <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Print voucher
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVoucherPrint(null)}
+                  aria-label="Close voucher preview"
+                  className="rounded-lg p-2 text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
               </div>
             </header>
-            <div className="voucher-print-root overflow-y-auto bg-neutral-100 p-4">
-              <FeeVoucher data={voucherPrint} />
+            <div className="voucher-print-root flex-1 overflow-y-auto bg-neutral-200/60 p-4 sm:p-6">
+              <div className="mx-auto max-w-[210mm] rounded-sm bg-white shadow-[0_2px_12px_rgba(0,0,0,0.12)]">
+                <FeeVoucher data={voucherPrint} />
+              </div>
             </div>
+            <footer className="flex shrink-0 items-center justify-between border-t border-neutral-100 bg-neutral-50/80 px-5 py-3">
+              <p className="text-[11px] text-neutral-500">
+                {voucherPrint.copies || 3} copies per sheet · A4 portrait · use your browser print dialog and choose "Save as PDF" to keep a copy
+              </p>
+              <button
+                type="button"
+                onClick={() => setVoucherPrint(null)}
+                className="rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100"
+              >
+                Close
+              </button>
+            </footer>
           </div>
         </div>
       )}
