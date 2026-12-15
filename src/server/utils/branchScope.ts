@@ -48,7 +48,20 @@ export function branchScoped(schema: Schema, options: { shared?: boolean } = {})
     await Promise.all(tasks);
   }
   schema.pre("validate", async function () { stamp(this); await validateReferences(this, schema, this.$session()); });
-  (schema as any).pre("insertMany", function (next: any, docs: any[], options: any) { try { docs.forEach(stamp); Promise.all(docs.map(doc => validateReferences(doc, schema, options?.session))).then(() => next(), next); } catch (error) { next(error); } });
+  // Mongoose 9 passes only (docs) to insertMany pre hooks; Mongoose 8 passed
+  // (next, docs, options). Support both signatures.
+  (schema as any).pre("insertMany", function (a: any, b: any, c: any) {
+    const legacy = typeof a === "function";
+    const next = legacy ? a : undefined;
+    const docs = (legacy ? b : a) as any[];
+    const options = legacy ? c : undefined;
+    const work = (async () => {
+      docs.forEach(stamp);
+      await Promise.all(docs.map(doc => validateReferences(doc, schema, options?.session)));
+    })();
+    if (legacy) { work.then(() => next!(), next!); return undefined; }
+    return work;
+  });
   for (const op of ["find", "findOne", "countDocuments", "distinct", "updateOne", "updateMany", "findOneAndUpdate", "deleteOne", "deleteMany", "findOneAndDelete", "findOneAndReplace", "replaceOne"] as const) {
     (schema as any).pre(op, async function (this: any) {
       const context = branchContext.getStore(); if (!context) return;
@@ -81,6 +94,6 @@ export function branchScoped(schema: Schema, options: { shared?: boolean } = {})
       }
     });
   }
-  (schema as any).pre("bulkWrite", function (next: any) { next(branchContext.getStore() ? { statusCode: 400, message: "Use scoped model writes inside a branch workspace." } : undefined); });
+  (schema as any).pre("bulkWrite", async function () { if (branchContext.getStore()) throw { statusCode: 400, message: "Use scoped model writes inside a branch workspace." }; });
   schema.pre("aggregate", function () { const context = branchContext.getStore(); if (context) this.pipeline().unshift({ $match: scopeFilter(context, !!options.shared) }); });
 }
