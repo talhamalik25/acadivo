@@ -442,7 +442,7 @@ export class UniversalImportService {
         GradingScale.find({ schoolId }).lean(),
         User.find({ schoolId }).select("_id name email employeeId userType status roleId").lean(),
         TeacherProfile.find({ schoolId }).select("_id userId employeeId qualification phone").lean(),
-        Student.find({ schoolId }).select("_id studentId admissionNumber rollNumber classId sectionId academicSessionId status").lean(),
+        Student.find({ schoolId }).select("_id studentId admissionNumber studentRef sourceStudentId sourceAdmissionNumber rollNumber classId sectionId academicSessionId className sectionName academicSessionName status name").lean(),
         FeeStructure.find({ schoolId }).lean(),
         FeeChallan.find({ schoolId }).select("_id challanNumber studentId month totalAmountPKR paidAmountPKR remainingAmountPKR status").lean(),
         FeePayment.find({ schoolId }).select("_id receiptNumber challanId challanNumber amountPKR").lean(),
@@ -783,6 +783,7 @@ export class UniversalImportService {
               gender: ["Male", "Female", "Other"].includes(v.gender) ? v.gender : "Male",
               admissionNumber: admNo,
               studentId: stuId,
+              studentRef: v.studentRef || undefined,
               bFormNumber: v.bFormNumber || undefined,
               nationality: v.nationality || "Pakistani",
               religion: v.religion || "Islam",
@@ -1631,7 +1632,13 @@ export class UniversalImportService {
       const stuRefVal = d.studentRef || v.studentRef || v.admissionNumber || v.studentId;
       if (stuRefVal && !d.studentId) {
         const matchedStudent = ctx.students.find(
-          (s: any) => norm(s.admissionNumber) === norm(stuRefVal) || norm(s.studentId) === norm(stuRefVal) || String(s._id) === String(stuRefVal)
+          (s: any) =>
+            norm(s.admissionNumber) === norm(stuRefVal) ||
+            norm(s.studentId) === norm(stuRefVal) ||
+            norm(s.studentRef) === norm(stuRefVal) ||
+            norm(s.sourceStudentId) === norm(stuRefVal) ||
+            norm(s.sourceAdmissionNumber) === norm(stuRefVal) ||
+            String(s._id) === String(stuRefVal)
         );
         if (matchedStudent) {
           d.studentId = matchedStudent._id;
@@ -1731,17 +1738,17 @@ export class UniversalImportService {
       // Model mapping
       switch (entity) {
         case "branches":
-          await Branch.insertMany(documentsToInsert, { ordered: false });
+          await Branch.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.branches.push(...documentsToInsert);
           break;
 
         case "academicSessions":
-          await AcademicSession.insertMany(documentsToInsert, { ordered: false });
+          await AcademicSession.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.sessions.push(...documentsToInsert);
           break;
 
         case "departments":
-          await StaffDepartment.insertMany(documentsToInsert, { ordered: false });
+          await StaffDepartment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.departments.push(...documentsToInsert);
           break;
 
@@ -1761,17 +1768,17 @@ export class UniversalImportService {
           break;
 
         case "gradingScales":
-          await GradingScale.insertMany(documentsToInsert, { ordered: false });
+          await GradingScale.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.gradingScales.push(...documentsToInsert);
           break;
 
         case "subjects":
-          await Subject.insertMany(documentsToInsert, { ordered: false });
+          await Subject.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.subjects.push(...documentsToInsert);
           break;
 
         case "assessmentPolicies":
-          await AssessmentPolicy.insertMany(documentsToInsert, { ordered: false });
+          await AssessmentPolicy.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "teachers": {
@@ -1884,7 +1891,7 @@ export class UniversalImportService {
             if (!doc.teacherUserId && ctx.users.length) doc.teacherUserId = ctx.users[0]._id;
             if (!doc.teacherName) doc.teacherName = "Teacher";
           }
-          await ClassTeacherAssignment.insertMany(documentsToInsert, { ordered: false });
+          await ClassTeacherAssignment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "teachingAssignments":
@@ -1897,7 +1904,7 @@ export class UniversalImportService {
             if (!doc.status) doc.status = "ACTIVE";
             if (!doc.assignedAt) doc.assignedAt = new Date();
           }
-          await TeachingAssignment.insertMany(documentsToInsert, { ordered: false });
+          await TeachingAssignment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "timetable":
@@ -1910,7 +1917,7 @@ export class UniversalImportService {
             if (!doc.startTime) doc.startTime = "08:00";
             if (!doc.endTime) doc.endTime = "08:45";
           }
-          await TimetableSlot.insertMany(documentsToInsert, { ordered: false });
+          await TimetableSlot.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "students":
@@ -1965,7 +1972,7 @@ export class UniversalImportService {
               // Find linked student ObjectIds
               const linkedIds: any[] = [];
               for (const ref of d.linkedStudentRefs || []) {
-                const st = ctx.students.find((s: any) => norm(s.admissionNumber) === norm(ref) || norm(s.studentId) === norm(ref));
+                const st = ctx.students.find((s: any) => norm(s.admissionNumber) === norm(ref) || norm(s.studentId) === norm(ref) || norm(s.studentRef) === norm(ref) || norm(s.sourceStudentId) === norm(ref) || norm(s.sourceAdmissionNumber) === norm(ref));
                 if (st) linkedIds.push(st._id);
               }
 
@@ -1996,7 +2003,7 @@ export class UniversalImportService {
             if (!doc.month) doc.month = "2025-09";
             if (!doc.dueDate) doc.dueDate = new Date();
           }
-          await FeeChallan.insertMany(documentsToInsert, { ordered: false });
+          await FeeChallan.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.feeChallans.push(...documentsToInsert);
           break;
 
@@ -2009,7 +2016,7 @@ export class UniversalImportService {
             if (!doc.collectedByUserName) doc.collectedByUserName = "Accounts Office";
             if (!doc.paymentMethod) doc.paymentMethod = "Bank Transfer";
           }
-          await FeePayment.insertMany(documentsToInsert, { ordered: false });
+          await FeePayment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           // Update corresponding challan balance
           for (const doc of documentsToInsert) {
             if (doc.challanId) {
@@ -2027,7 +2034,7 @@ export class UniversalImportService {
         }
 
         case "expenses":
-          await Expense.insertMany(documentsToInsert, { ordered: false });
+          await Expense.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "studentAttendance":
@@ -2075,15 +2082,15 @@ export class UniversalImportService {
           break;
 
         case "holidays":
-          await SchoolCalendar.insertMany(documentsToInsert, { ordered: false });
+          await SchoolCalendar.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "leaveRequests":
-          await LeaveRequest.insertMany(documentsToInsert, { ordered: false });
+          await LeaveRequest.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "examSchedules":
-          await ExamSchedule.insertMany(documentsToInsert, { ordered: false });
+          await ExamSchedule.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.exams.push(...documentsToInsert);
           break;
 
@@ -2097,7 +2104,7 @@ export class UniversalImportService {
             if (!doc.startTime) doc.startTime = "09:00";
             if (!doc.endTime) doc.endTime = "12:00";
           }
-          await ExamTimetable.insertMany(documentsToInsert, { ordered: false });
+          await ExamTimetable.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "marksEntries":
@@ -2148,7 +2155,7 @@ export class UniversalImportService {
             if (!doc.totalMaxMarks) doc.totalMaxMarks = 600;
             if (doc.totalObtainedMarks === undefined) doc.totalObtainedMarks = 0;
           }
-          await ProcessedResult.insertMany(documentsToInsert, { ordered: false });
+          await ProcessedResult.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "payrollRecords":
@@ -2157,7 +2164,7 @@ export class UniversalImportService {
             if (!doc.snapshot) doc.snapshot = { basicSalary: doc.basicSalary || 50000, netSalary: doc.netSalary || 50000 };
             if (!doc.reference) doc.reference = `PAY-${randomUUID().slice(0, 8).toUpperCase()}`;
           }
-          await PayrollRecord.insertMany(documentsToInsert, { ordered: false });
+          await PayrollRecord.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           ctx.payrollRecords.push(...documentsToInsert);
           break;
 
@@ -2170,23 +2177,23 @@ export class UniversalImportService {
             if (!doc.method) doc.method = "Bank Transfer";
             if (!doc.requestId) doc.requestId = `REQ-${randomUUID().slice(0, 8).toUpperCase()}`;
           }
-          await SalaryPayment.insertMany(documentsToInsert, { ordered: false });
+          await SalaryPayment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "admissions":
-          await Admission.insertMany(documentsToInsert, { ordered: false });
+          await Admission.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "visitors":
-          await Visitor.insertMany(documentsToInsert, { ordered: false });
+          await Visitor.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "appointments":
-          await Appointment.insertMany(documentsToInsert, { ordered: false });
+          await Appointment.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "frontDeskRequests":
-          await FrontDeskRequest.insertMany(documentsToInsert, { ordered: false });
+          await FrontDeskRequest.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "studentCertificates":
@@ -2198,7 +2205,7 @@ export class UniversalImportService {
             if (!doc.issuedByUserName) doc.issuedByUserName = "Principal Office";
             if (!doc.type) doc.type = "BONAFIDE";
           }
-          await CertificateRecord.insertMany(documentsToInsert, { ordered: false });
+          await CertificateRecord.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "staffCertificates":
@@ -2214,11 +2221,11 @@ export class UniversalImportService {
             if (!doc.verificationId) doc.verificationId = randomUUID().replace(/-/g, "");
             if (!doc.snapshot) doc.snapshot = { title: doc.certificateTitle || "Experience Certificate" };
           }
-          await StaffCertificate.insertMany(documentsToInsert, { ordered: false });
+          await StaffCertificate.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
 
         case "announcements":
-          await Announcement.insertMany(documentsToInsert, { ordered: false });
+          await Announcement.insertMany(documentsToInsert, { ordered: false, throwOnValidationError: true });
           break;
       }
 

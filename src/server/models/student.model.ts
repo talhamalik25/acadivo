@@ -8,6 +8,8 @@ export interface IStudent extends Document {
   /** Original source workbook identifier retained when its school-wide ID is already reserved. */
   sourceAdmissionNumber?: string;
   sourceStudentId?: string;
+  /** Stable workbook reference key used to link attendance, fees, marks and results. */
+  studentRef?: string;
   name: string;
   nameUrdu?: string;
   nationality?: string;
@@ -117,6 +119,7 @@ const StudentSchema = new Schema<IStudent>(
     admissionNumber: { type: String, required: true },
     sourceAdmissionNumber: { type: String, trim: true, maxlength: 120 },
     sourceStudentId: { type: String, trim: true, maxlength: 120 },
+    studentRef: { type: String, trim: true, maxlength: 120 },
     name: { type: String, required: true, trim: true },
     nameUrdu: { type: String, trim: true, maxlength: 2000 },
     nationality: { type: String, trim: true, maxlength: 2000 },
