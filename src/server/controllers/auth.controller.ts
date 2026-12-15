@@ -43,7 +43,6 @@ export const clearRefreshCookieOptions = (req: Request) => {
     httpOnly: true,
     secure: isHttps,
     sameSite: (crossSiteCookie ? "none" : "lax") as "none" | "lax",
-    ...(crossSiteCookie ? { partitioned: true } : {}),
     path: "/",
   };
 };

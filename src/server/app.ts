@@ -13,7 +13,13 @@ export const createApp = (): Express => {
   const app = express();
   app.disable("x-powered-by");
   app.set("query parser", "simple");
-  const allowedOrigins = env.NODE_ENV === "production" ? [env.FRONTEND_URL] : [env.FRONTEND_URL, "http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001"];
+  const authorizedOrigins = env.NODE_ENV === "production"
+    ? env.FRONTEND_URL.split(",").map((origin) => origin.trim().replace(/\/+$/, "")).filter(Boolean)
+    : [env.FRONTEND_URL, "http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001"];
+  const allowedOrigins = Array.from(new Set([
+    ...authorizedOrigins,
+    ...(env.NODE_ENV === "production" ? ["https://acadivoo.vercel.app"] : []),
+  ]));
   const proxyHops = process.env.TRUST_PROXY_HOPS;
   if (proxyHops && /^[12]$/.test(proxyHops)) app.set("trust proxy", Number(proxyHops));
 
@@ -25,15 +31,19 @@ export const createApp = (): Express => {
   );
 
   // 2. CORS Configuration
-  app.use(
-    cors({
-      origin: allowedOrigins,
-      credentials: true,
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Acadivo-Branch", "X-CSRF-Token"],
-      exposedHeaders:["Content-Disposition","Content-Length","X-Report-Records"],
-    })
-  );
+  const corsOptions: cors.CorsOptions = {
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) callback(null, true);
+      else callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Acadivo-Branch", "X-CSRF-Token"],
+    exposedHeaders: ["Content-Disposition", "Content-Length", "X-Report-Records"],
+    optionsSuccessStatus: 204,
+  };
+  app.use(cors(corsOptions));
+  app.options("/api/*", cors(corsOptions));
 
   // 3. Global Rate Limiter
   const apiLimiter = rateLimit({
@@ -41,6 +51,7 @@ export const createApp = (): Express => {
     max: 300, // limit each IP to 300 requests per window
     standardHeaders: true,
     legacyHeaders: false,
+    skip: (req) => req.method === "OPTIONS",
     message: {
       success: false,
       message: "Too many requests from this IP, please try again after 15 minutes.",

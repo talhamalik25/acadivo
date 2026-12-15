@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ShieldCheck, Lock, User, Building2, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, ShieldCheck, Lock, User, Building2, ArrowRight, Eye, EyeOff, Loader2, Sparkles, Copy, Check, Play } from "lucide-react";
 import PublicLogo from "@/components/PublicLogo";
 import LoginDashboardMockup from "@/components/LoginDashboardMockup";
 import { useAuth } from "@/lib/auth-context";
@@ -20,10 +20,19 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loginMessage, setLoginMessage] = useState<string | null>(null);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const [demoAccess, setDemoAccess] = useState<{ enabled: boolean; email: string; password: string; schoolSlug: string; schoolName: string; notice: string } | null>(null);
+  const [demoCopied, setDemoCopied] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSchoolSlug(new URLSearchParams(window.location.search).get("schoolSlug"));
+    fetch(`${API_BASE}/public/demo-access`)
+      .then((res) => res.json())
+      .then((data) => {
+        const demo = data?.data;
+        if (demo?.enabled) setDemoAccess(demo);
+      })
+      .catch(() => {});
     const reason = new URLSearchParams(window.location.search).get("reason");
     const messages: Record<string, string> = {
       session: "Please sign in to access that portal.",
@@ -37,8 +46,7 @@ export default function LoginPage() {
     }
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const attemptLogin = async (emailValue: string, passwordValue: string, slugValue: string | null, domainValue: string) => {
     setIsSubmitting(true);
     setLoginMessage(null);
     setFeedbackIsError(false);
@@ -46,9 +54,9 @@ export default function LoginPage() {
     try {
       const { authApi } = await import("@/lib/api");
       const response = await authApi.login({
-        email,
-        password,
-        ...(schoolSlug ? { schoolSlug } : schoolDomain ? { schoolCode: schoolDomain } : {}),
+        email: emailValue,
+        password: passwordValue,
+        ...(slugValue ? { schoolSlug: slugValue } : domainValue ? { schoolCode: domainValue } : {}),
       });
       setUser((await authApi.getMe()).data);
       const destinations: Record<string, string> = {
@@ -100,6 +108,31 @@ export default function LoginPage() {
     }
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void attemptLogin(email, password, schoolSlug, schoolDomain);
+  };
+
+  const exploreDemo = () => {
+    if (!demoAccess) return;
+    setEmail(demoAccess.email);
+    setPassword(demoAccess.password);
+    setSchoolSlug(demoAccess.schoolSlug);
+    void attemptLogin(demoAccess.email, demoAccess.password, demoAccess.schoolSlug, "");
+  };
+
+  const copyDemoCredentials = async () => {
+    if (!demoAccess) return;
+    const text = `Username: ${demoAccess.email}\nPassword: ${demoAccess.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setDemoCopied(true);
+      setTimeout(() => setDemoCopied(false), 2000);
+    } catch {
+      /* Clipboard unavailable — credentials remain visible on screen. */
+    }
+  };
+
   const field = "w-full rounded-lg border border-zinc-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-red-100";
   return <div className="m-login ac-login-page">
     <div className="m-login-grid">
@@ -111,6 +144,18 @@ export default function LoginPage() {
         <div className="m-login-trust"><ShieldCheck size={18}/><p>The right access for every role.<span>Your school’s permissions determine the records you can view.</span></p></div>
       </aside>
       <div className="m-login-form"><div className="ac-login-form-heading"><span className="ac-login-lock"><Lock size={20}/></span><span>YOUR SCHOOL PORTAL</span></div><p className="m-eyebrow">WELCOME BACK</p><h1 className="text-2xl font-semibold tracking-tight">{schoolSlug ? "School portal sign in" : "Your school day starts here."}</h1><p className="mt-3 text-sm leading-6 text-zinc-600">{schoolSlug ? `Use your school account for ${schoolSlug.replace(/-/g, " ")}.` : "For school staff, teachers and parents. Use the account your school gave you."}</p>
+        {demoAccess && <div className="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+          <div className="flex items-center gap-2"><Sparkles size={16} className="text-brand-600" aria-hidden="true"/><p className="text-sm font-semibold text-brand-700">Explore Live Demo</p></div>
+          <p className="mt-1 text-xs leading-5 text-zinc-600">{demoAccess.schoolName} — {demoAccess.notice}</p>
+          <dl className="mt-3 space-y-1.5 text-sm">
+            <div className="flex items-center justify-between gap-3"><dt className="text-zinc-500">Username</dt><dd className="font-mono font-medium text-zinc-900">{demoAccess.email}</dd></div>
+            <div className="flex items-center justify-between gap-3"><dt className="text-zinc-500">Password</dt><dd className="font-mono font-medium text-zinc-900">{demoAccess.password}</dd></div>
+          </dl>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={copyDemoCredentials} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-brand-300 bg-white px-3 py-2 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50">{demoCopied ? <Check size={14}/> : <Copy size={14}/>} {demoCopied ? "Copied!" : "Copy Credentials"}</button>
+            <button type="button" onClick={exploreDemo} disabled={isSubmitting} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700 disabled:opacity-60"><Play size={14}/> Explore Demo Portal</button>
+          </div>
+        </div>}
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           {!schoolSlug && <div><label htmlFor="school-code" className="block text-sm font-medium">School code <span className="font-normal text-zinc-500">(optional)</span></label><div className="relative mt-2"><Building2 size={17} className="absolute left-3 top-3.5 text-zinc-400"/><input id="school-code" autoComplete="organization" type="text" value={schoolDomain} onChange={event=>{setSchoolDomain(event.target.value);if(loginMessage){setLoginMessage(null);setFeedbackIsError(false);}}} placeholder="e.g. greenfield" className={field} aria-describedby="school-code-hint"/></div><p id="school-code-hint" className="mt-1.5 text-xs leading-5 text-zinc-500">Only needed if your school uses its own portal address — most people can leave this empty.</p></div>}
           <div><label htmlFor="login-email" className="block text-sm font-medium">Account email</label><div className="relative mt-2"><User size={17} className="absolute left-3 top-3.5 text-zinc-400"/><input id="login-email" type="email" autoComplete="username" required value={email} onChange={event=>{setEmail(event.target.value);if(loginMessage){setLoginMessage(null);setFeedbackIsError(false);}}} placeholder="you@school.edu" className={field} aria-invalid={!!(loginMessage && feedbackIsError)} aria-describedby={loginMessage ? "login-feedback" : undefined}/></div></div>

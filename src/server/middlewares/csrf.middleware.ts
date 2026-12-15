@@ -23,7 +23,7 @@ export const csrfCookieOptions = (req: Request) => {
   const host = (req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim().replace(/:\d+$/, "").toLowerCase();
   const crossOrigin = Boolean(originHost && host && originHost !== host);
   const crossSiteCookie = isHttps && crossOrigin;
-  return { httpOnly: false, secure: isHttps, sameSite: (crossSiteCookie ? "none" : "lax") as "none" | "lax", ...(crossSiteCookie ? { partitioned: true } : {}), path: "/" };
+  return { httpOnly: false, secure: isHttps, sameSite: (crossSiteCookie ? "none" : "lax") as "none" | "lax", path: "/" };
 };
 
 export const csrfProtection = (req: Request, res: Response, next: NextFunction) => {

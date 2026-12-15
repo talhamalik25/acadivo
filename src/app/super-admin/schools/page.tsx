@@ -90,6 +90,7 @@ export default function SuperAdminSchoolsPage() {
       payload.teacherCount = Number(payload.teacherCount) || 0;
       if (payload.price === "") delete payload.price; else payload.price = Number(payload.price);
       if (payload.currentPeriodEnd === "") delete payload.currentPeriodEnd;
+      else payload.currentPeriodEnd = new Date(payload.currentPeriodEnd).toISOString();
       if (payload.trialDays === "") delete payload.trialDays;
       if (!payload.password) delete payload.password;
       const res = await superAdminApi.createSchool(payload);

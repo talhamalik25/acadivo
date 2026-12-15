@@ -15,4 +15,8 @@ export class PublicController {
   static async healthCheck(req: Request, res: Response) {
     return sendSuccess(res, { status: "ONLINE", timestamp: new Date() }, "Acadivo ERP API Server Operational");
   }
+
+  static demoAccess(req: Request, res: Response) {
+    return sendSuccess(res, PublicService.demoAccess(), "Demo access details.");
+  }
 }

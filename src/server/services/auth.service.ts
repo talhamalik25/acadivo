@@ -369,6 +369,14 @@ export class AuthService {
       return { message: "If an account with that email exists, password reset instructions have been sent." };
     }
 
+    // Demo accounts belong to fictional schools — never send them email.
+    if (user.schoolId) {
+      const school = await School.findById(user.schoolId).select("isDemo").lean();
+      if (school?.isDemo) {
+        return { message: "If an account with that email exists, password reset instructions have been sent." };
+      }
+    }
+
     const resetToken = crypto.randomBytes(32).toString("hex");
     user.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
     user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour

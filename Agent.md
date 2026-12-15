@@ -528,3 +528,9 @@ For a normal feature request, do not dump the whole repository into context. Sta
 6. Implement the smallest safe change and run focused checks available in the supplied project.
 7. Review the diff and summarize what changed.
 The goal is continuity, not reinvention: understand the existing implementation first, preserve its working patterns, and make only deliberate, verifiable changes.
+16. Public demo environment (added 2026-12-15)
+- Demo tenant: School `code: "apex"` ("Apex International Institute"), `isDemo: true`, ENTERPRISE/ACTIVE subscription. Secondary demo school `code: "oakridge"` (TRIAL).
+- Demo accounts are created by `src/server/utils/seed.ts` only when `SEED_DEMO_DATA=true` + `SEED_DEMO_PASSWORD` are set (e.g. `admin@apex.edu.pk`, SCHOOL_ADMIN). Seed is idempotent per-document.
+- Read-only enforcement is centralized in `src/server/middlewares/auth.middleware.ts`: when `school.isDemo`, non-safe methods are rejected (403) except an explicit allowlist (auth/logout, workspace prefs/assistant, smart-reports, `*/preview|export|sheet|print|download|report|search|matrix|directory|summary|analytics|assistant`, `PATCH /notices/:id/read`). Password reset emails are skipped for demo users in `AuthService.forgotPassword`.
+- `GET /api/public/demo-access` returns demo login details only when `DEMO_LOGIN_ENABLED=true` and a demo password env exists; the login page renders the "Explore Live Demo" panel from it. Never expose real credentials there.
+- Deployment note: the Render web service must run `pnpm backend:node` (not `next start`) for the API; frontend on Vercel uses `NEXT_PUBLIC_API_URL` or the production fallback in `src/lib/api.ts`.

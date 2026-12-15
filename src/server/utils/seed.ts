@@ -672,6 +672,68 @@ export const seedDatabase = async () => {
     createdStudents.push(student);
   }
 
+  // Additional sections so class lists and attendance grids look realistic.
+  let sec9B = await SectionModel.findOne({ schoolId: apexSchool._id, classId: class9._id, name: "Section B" });
+  if (!sec9B) {
+    sec9B = await SectionModel.create({
+      schoolId: apexSchool._id,
+      classId: class9._id,
+      className: class9.name,
+      name: "Section B",
+      roomNumber: "Room 103",
+      capacity: 35,
+    });
+  }
+
+  let sec10B = await SectionModel.findOne({ schoolId: apexSchool._id, classId: class10._id, name: "Section B" });
+  if (!sec10B) {
+    sec10B = await SectionModel.create({
+      schoolId: apexSchool._id,
+      classId: class10._id,
+      className: class10.name,
+      name: "Section B",
+      roomNumber: "Room 104",
+      capacity: 35,
+    });
+  }
+
+  // Extra fictional students across both sections of each grade.
+  const extraStudentRows = [
+    { studentId: "APX-STU-006", admissionNumber: "APX-2026-006", name: "Ibrahim Sheikh", dob: new Date(2011, 6, 4), gender: "Male" as const, classId: class9._id, className: class9.name, sectionId: sec9A._id, sectionName: sec9A.name, rollNumber: "9A-04", address: "House 7, Street 2, I-10/1, Islamabad", fatherName: "Sheikh Riaz", fatherPhone: "+92 300 6666666" },
+    { studentId: "APX-STU-007", admissionNumber: "APX-2026-007", name: "Mahnoor Aslam", dob: new Date(2011, 8, 22), gender: "Female" as const, classId: class9._id, className: class9.name, sectionId: sec9A._id, sectionName: sec9A.name, rollNumber: "9A-05", address: "Flat 4B, Margalla Towers, F-10/3, Islamabad", fatherName: "Aslam Qureshi", fatherPhone: "+92 300 7777777" },
+    { studentId: "APX-STU-008", admissionNumber: "APX-2026-008", name: "Usman Ghani", dob: new Date(2011, 0, 30), gender: "Male" as const, classId: class9._id, className: class9.name, sectionId: sec9A._id, sectionName: sec9A.name, rollNumber: "9A-06", address: "House 19, Street 8, G-11/2, Islamabad", fatherName: "Ghani Khan", fatherPhone: "+92 300 8888888" },
+    { studentId: "APX-STU-009", admissionNumber: "APX-2026-009", name: "Hira Amin", dob: new Date(2011, 3, 17), gender: "Female" as const, classId: class9._id, className: class9.name, sectionId: sec9B._id, sectionName: sec9B.name, rollNumber: "9B-01", address: "House 33, Street 12, E-7/3, Islamabad", fatherName: "Aminullah", fatherPhone: "+92 300 9999999" },
+    { studentId: "APX-STU-010", admissionNumber: "APX-2026-010", name: "Daniyal Raza", dob: new Date(2011, 7, 8), gender: "Male" as const, classId: class9._id, className: class9.name, sectionId: sec9B._id, sectionName: sec9B.name, rollNumber: "9B-02", address: "House 5, Street 6, C-16/1, Islamabad", fatherName: "Raza Abbas", fatherPhone: "+92 300 1212121" },
+    { studentId: "APX-STU-011", admissionNumber: "APX-2026-011", name: "Zoya Khan", dob: new Date(2010, 5, 25), gender: "Female" as const, classId: class10._id, className: class10.name, sectionId: sec10A._id, sectionName: sec10A.name, rollNumber: "10A-03", address: "House 61, Street 3, F-7/2, Islamabad", fatherName: "Khan Jahan", fatherPhone: "+92 300 2323232" },
+    { studentId: "APX-STU-012", admissionNumber: "APX-2026-012", name: "Ali Raza", dob: new Date(2010, 10, 3), gender: "Male" as const, classId: class10._id, className: class10.name, sectionId: sec10A._id, sectionName: sec10A.name, rollNumber: "10A-04", address: "Villa 9, Sector F-11/1, Islamabad", fatherName: "Raza Karim", fatherPhone: "+92 300 3434343" },
+    { studentId: "APX-STU-013", admissionNumber: "APX-2026-013", name: "Sana Malik", dob: new Date(2010, 1, 14), gender: "Female" as const, classId: class10._id, className: class10.name, sectionId: sec10A._id, sectionName: sec10A.name, rollNumber: "10A-05", address: "House 27, Street 15, E-15/3, Islamabad", fatherName: "Malik Faisal", fatherPhone: "+92 300 4545454" },
+    { studentId: "APX-STU-014", admissionNumber: "APX-2026-014", name: "Ahmed Raza", dob: new Date(2010, 8, 19), gender: "Male" as const, classId: class10._id, className: class10.name, sectionId: sec10B._id, sectionName: sec10B.name, rollNumber: "10B-01", address: "House 14, Street 9, G-12/2, Islamabad", fatherName: "Raza Amin", fatherPhone: "+92 300 5656565" },
+    { studentId: "APX-STU-015", admissionNumber: "APX-2026-015", name: "Kiran Bibi", dob: new Date(2010, 4, 30), gender: "Female" as const, classId: class10._id, className: class10.name, sectionId: sec10B._id, sectionName: sec10B.name, rollNumber: "10B-02", address: "House 42, Street 7, I-9/1, Islamabad", fatherName: "Bibi Jan", fatherPhone: "+92 300 6767676" },
+  ];
+  for (const sData of extraStudentRows) {
+    let student = await Student.findOne({ schoolId: apexSchool._id, admissionNumber: sData.admissionNumber });
+    if (!student) {
+      student = await Student.create({
+        ...sData,
+        schoolId: apexSchool._id,
+        academicSessionId: apexSession._id,
+        academicSessionName: apexSession.name,
+        admissionDate: new Date(2026, 7, 1),
+        address: sData.address,
+        parentInfo: {
+          fatherName: sData.fatherName,
+          fatherPhone: sData.fatherPhone,
+          fatherCnic: `61101-6${sData.admissionNumber.slice(-3)}890-1`,
+          guardianName: sData.fatherName,
+          guardianPhone: sData.fatherPhone,
+        },
+        emergencyContact: { name: sData.fatherName, phone: sData.fatherPhone, relation: "Father" },
+        status: "ACTIVE" as const,
+      });
+    }
+    if (!createdStudents.some((s: any) => s._id.toString() === student!._id.toString())) createdStudents.push(student);
+  }
+
   // Fee Structures
   let feeStruct9 = await FeeStructure.findOne({ schoolId: apexSchool._id, classId: class9._id });
   if (!feeStruct9) {
@@ -964,7 +1026,7 @@ export const seedDatabase = async () => {
       academicSessionId: apexSession._id,
       markedByUserId: apexTeacherAhmed._id,
       markedByName: apexTeacherAhmed.name,
-      records: createdStudents.filter(s => s.className === class9.name).map(s => ({
+      records: createdStudents.filter(s => s.className === class9.name && s.sectionId && s.sectionId.toString() === sec9A._id.toString()).map(s => ({
         studentId: s._id,
         studentName: s.name,
         rollNumber: s.rollNumber,
@@ -1011,6 +1073,171 @@ export const seedDatabase = async () => {
       targetRoles: ["TEACHER", "FINANCE", "EXAM_STAFF", "RECEPTIONIST"],
       postedByName: apexAdmin.name,
       isPublished: true,
+    });
+  }
+
+  // Grade 10 Science marks and results so every class has published outcomes.
+  const grade10Students = createdStudents.filter(s => s.className === class10.name);
+  let marksSci10 = await MarksEntry.findOne({ schoolId: apexSchool._id, examId: midtermExam._id, subjectId: subSci10._id });
+  if (!marksSci10) {
+    marksSci10 = await MarksEntry.create({
+      schoolId: apexSchool._id,
+      examId: midtermExam._id,
+      examTitle: midtermExam.title,
+      classId: class10._id,
+      className: class10.name,
+      subjectId: subSci10._id,
+      subjectName: subSci10.name,
+      maxMarks: 100,
+      passingMarks: 33,
+      enteredByTeacherId: apexTeacherSara._id,
+      enteredByTeacherName: apexTeacherSara.name,
+      status: "APPROVED",
+      records: grade10Students.map((s: any, i: number) => {
+        const obtained = [86, 91, 74, 82, 68, 79, 88, 95][i % 8];
+        return {
+          studentId: s._id,
+          studentName: s.name,
+          rollNumber: s.rollNumber,
+          obtainedMarks: obtained,
+          grade: obtained >= 90 ? "A+" : obtained >= 80 ? "A" : obtained >= 70 ? "B" : "C",
+          remarks: "Consistent performance",
+          isAbsent: false,
+        };
+      }),
+    });
+  }
+
+  for (const stu of grade10Students) {
+    let result = await ProcessedResult.findOne({ schoolId: apexSchool._id, examId: midtermExam._id, studentId: stu._id });
+    if (!result) {
+      const marksRecord = marksSci10.records.find((r: any) => r.studentId.toString() === stu._id.toString());
+      const obtained = marksRecord ? marksRecord.obtainedMarks : 80;
+      await ProcessedResult.create({
+        schoolId: apexSchool._id,
+        examId: midtermExam._id,
+        examTitle: midtermExam.title,
+        classId: stu.classId,
+        className: stu.className,
+        studentId: stu._id,
+        studentName: stu.name,
+        rollNumber: stu.rollNumber,
+        admissionNumber: stu.admissionNumber,
+        subjectScores: [
+          {
+            subjectId: subSci10._id,
+            subjectName: subSci10.name,
+            maxMarks: 100,
+            obtainedMarks: obtained,
+            grade: obtained >= 90 ? "A+" : obtained >= 80 ? "A" : obtained >= 70 ? "B" : "C",
+          }
+        ],
+        totalMaxMarks: 100,
+        totalObtainedMarks: obtained,
+        percentage: obtained,
+        overallGrade: obtained >= 90 ? "A+" : obtained >= 80 ? "A" : obtained >= 70 ? "B" : "C",
+        rank: grade10Students.indexOf(stu) + 1,
+        status: "PASSED",
+        attendancePercentage: 94,
+        teacherRemarks: "Steady progress throughout the term.",
+        isPublished: true,
+        publishedAt: new Date(2026, 8, 26),
+      });
+    }
+  }
+
+  // Historical attendance for the past school week across all sections.
+  const attendanceSections = [
+    { classId: class9._id, className: class9.name, sectionId: sec9A._id, sectionName: sec9A.name, teacher: apexTeacherAhmed },
+    { classId: class9._id, className: class9.name, sectionId: sec9B._id, sectionName: sec9B.name, teacher: apexTeacherAhmed },
+    { classId: class10._id, className: class10.name, sectionId: sec10A._id, sectionName: sec10A.name, teacher: apexTeacherSara },
+    { classId: class10._id, className: class10.name, sectionId: sec10B._id, sectionName: sec10B.name, teacher: apexTeacherSara },
+  ];
+  for (let dayOffset = 1; dayOffset <= 7; dayOffset++) {
+    const pastDate = new Date(today);
+    pastDate.setDate(today.getDate() - dayOffset);
+    const day = pastDate.getDay();
+    if (day === 0 || day === 6) continue; // weekends are non-working days
+    for (const sec of attendanceSections) {
+      const sectionStudents = createdStudents.filter((s: any) => s.sectionId && s.sectionId.toString() === sec.sectionId.toString());
+      if (!sectionStudents.length) continue;
+      const existing = await StudentAttendance.findOne({ schoolId: apexSchool._id, sectionId: sec.sectionId, date: pastDate });
+      if (existing) continue;
+      await StudentAttendance.create({
+        schoolId: apexSchool._id,
+        date: pastDate,
+        classId: sec.classId,
+        className: sec.className,
+        sectionId: sec.sectionId,
+        sectionName: sec.sectionName,
+        academicSessionId: apexSession._id,
+        markedByUserId: sec.teacher._id,
+        markedByName: sec.teacher.name,
+        records: sectionStudents.map((s: any, i: number) => ({
+          studentId: s._id,
+          studentName: s.name,
+          rollNumber: s.rollNumber,
+          status: i === sectionStudents.length - 1 ? "ABSENT" : i % 7 === 3 ? "LATE" : "PRESENT",
+          remarks: i === sectionStudents.length - 1 ? "Uninformed absence" : i % 7 === 3 ? "Arrived late" : undefined,
+        })),
+      });
+    }
+  }
+
+  // Additional announcements and expenses for fuller dashboards.
+  const ann2 = await Announcement.findOne({ schoolId: apexSchool._id, title: "September Fee Submission Deadline" });
+  if (!ann2) {
+    await Announcement.create({
+      schoolId: apexSchool._id,
+      title: "September Fee Submission Deadline",
+      content: "Kindly clear the monthly tuition fee by the 10th to avoid late fine. Online payment receipts are accepted at the front desk.",
+      category: "General",
+      targetRoles: ["TEACHER", "FINANCE", "EXAM_STAFF", "RECEPTIONIST"],
+      postedByName: apexFinance.name,
+      isPublished: true,
+    });
+  }
+
+  const ann3 = await Announcement.findOne({ schoolId: apexSchool._id, title: "Autumn Sports Day — Volunteer Request" });
+  if (!ann3) {
+    await Announcement.create({
+      schoolId: apexSchool._id,
+      title: "Autumn Sports Day — Volunteer Request",
+      content: "The annual sports day is scheduled for the last Saturday of the month. Teachers are requested to sign up for event coordination duties.",
+      category: "Academic",
+      targetRoles: ["TEACHER", "EXAM_STAFF"],
+      postedByName: apexAdmin.name,
+      isPublished: true,
+    });
+  }
+
+  const exp3 = await Expense.findOne({ schoolId: apexSchool._id, title: "Stationery & Lab Consumables - Sep 2026" });
+  if (!exp3) {
+    await Expense.create({
+      schoolId: apexSchool._id,
+      title: "Stationery & Lab Consumables - Sep 2026",
+      category: "Stationery",
+      amountPKR: 38000,
+      expenseDate: new Date(2026, 8, 8),
+      description: "Copy paper, notebooks, lab gloves and chemistry reagents for science labs.",
+      paymentMethod: "Cash",
+      receiptRef: "STN-2026-014",
+      loggedByName: apexFinance.name,
+    });
+  }
+
+  const exp4 = await Expense.findOne({ schoolId: apexSchool._id, title: "School Transport Fuel - Sep 2026" });
+  if (!exp4) {
+    await Expense.create({
+      schoolId: apexSchool._id,
+      title: "School Transport Fuel - Sep 2026",
+      category: "Transport",
+      amountPKR: 62000,
+      expenseDate: new Date(2026, 8, 12),
+      description: "Diesel for three school buses covering city routes.",
+      paymentMethod: "Bank Transfer",
+      receiptRef: "TRN-77821",
+      loggedByName: apexFinance.name,
     });
   }
 

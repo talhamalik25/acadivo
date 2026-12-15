@@ -1,4 +1,8 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://acadivo-gbu9.onrender.com/api"
+    : "http://localhost:5000/api");
 
 // CSRF is a double-submit cookie on the API host plus a token in JSON.
 // The frontend cannot read an API-host cookie when it lives on another
