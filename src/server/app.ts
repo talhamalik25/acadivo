@@ -2,7 +2,7 @@ import express, { Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import { rateLimit } from "./utils/rateLimit.util";
+import { rateLimit, rateLimitEnvInt } from "./utils/rateLimit.util";
 import masterRouter from "./routes/index";
 import { errorHandler } from "./middlewares/error.middleware";
 import { env } from "./config/env";
@@ -20,8 +20,12 @@ export const createApp = (): Express => {
     ...authorizedOrigins,
     ...(env.NODE_ENV === "production" ? ["https://acadivoo.vercel.app"] : []),
   ]));
-  const proxyHops = process.env.TRUST_PROXY_HOPS;
-  if (proxyHops && /^[12]$/.test(proxyHops)) app.set("trust proxy", Number(proxyHops));
+  // Render (and most PaaS) sit behind exactly one proxy hop. Trusting one hop
+  // makes req.ip the real client IP from X-Forwarded-For; a client-spoofed
+  // X-Forwarded-For cannot win because the proxy appends the true peer IP.
+  // TRUST_PROXY_HOPS overrides this for other topologies; 0 disables it.
+  const proxyHops = process.env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === "production" ? "1" : "");
+  if (/^[0-3]$/.test(proxyHops)) app.set("trust proxy", Number(proxyHops));
 
   // 1. Security Headers
   app.use(
@@ -45,16 +49,23 @@ export const createApp = (): Express => {
   app.use(cors(corsOptions));
   app.options("/api/*", cors(corsOptions));
 
-  // 3. Global Rate Limiter
+  // 3. Global Rate Limiter — unauthenticated traffic only, keyed by real client
+  // IP. Requests carrying a Bearer token skip this bucket: once `authenticate`
+  // runs they are governed by the per-user limiter (RATE_LIMIT_USER_PER_MINUTE),
+  // which keeps schools sharing one NAT IP from exhausting a shared budget.
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 300, // limit each IP to 300 requests per window
+    max: rateLimitEnvInt("RATE_LIMIT_UNAUTH_PER_15MIN", 300),
+    keyGenerator: (req) => req.ip || "unknown",
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => req.method === "OPTIONS",
+    skip: (req) =>
+      req.method === "OPTIONS" ||
+      req.path === "/health" ||
+      /^Bearer\s+\S+/.test(req.headers.authorization || ""),
     message: {
       success: false,
-      message: "Too many requests from this IP, please try again after 15 minutes.",
+      message: "Too many requests. Please wait a moment and try again.",
       errors: ["Rate limit exceeded."],
     },
   });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { rateLimit } from "../utils/rateLimit.util";
+import { rateLimit, rateLimitEnvInt } from "../utils/rateLimit.util";
 import { z } from "zod";
 import { AuthService } from "../services/auth.service";
 import { sendSuccess } from "../utils/response.util";
@@ -18,7 +18,7 @@ const router = Router();
 // Narrower than the global API limit; failed authentication attempts consume the budget.
 const recoveryLimiter = rateLimit({windowMs:15*60*1000,max:5,standardHeaders:true,legacyHeaders:false,message:{success:false,message:"Too many account recovery requests. Please wait before trying again.",errors:["Recovery rate limit exceeded."]}});
 // Brute-force guard for credential attempts: per client IP and per email address.
-const loginLimiter = rateLimit({windowMs:15*60*1000,max:20,keyGenerator:req=>{const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";return `${req.ip||"unknown"}:${email?createHash("sha256").update(email).digest("hex").slice(0,16):"-"}`;},standardHeaders:true,legacyHeaders:false,message:{success:false,message:"Too many sign-in attempts. Please wait before trying again.",errors:["Sign-in rate limit exceeded."]}}, true);
+const loginLimiter = rateLimit({windowMs:15*60*1000,max:rateLimitEnvInt("RATE_LIMIT_LOGIN_PER_15MIN",10),keyGenerator:req=>{const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";return `${req.ip||"unknown"}:${email?createHash("sha256").update(email).digest("hex").slice(0,16):"-"}`;},standardHeaders:true,legacyHeaders:false,message:{success:false,message:"Too many sign-in attempts. Please wait before trying again.",errors:["Sign-in rate limit exceeded."]}}, true);
 
 
 router.post("/login", loginLimiter, validate(LoginSchema), AuthController.login);

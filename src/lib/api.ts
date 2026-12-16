@@ -297,10 +297,18 @@ async function requestJson(
       data.errors?.[0] ||
       data.message ||
       "The request could not be completed. Please review your information and try again.";
-    const message =
+    let message =
       endpoint.startsWith("/auth/login") && response.status === 401
         ? rawMessage
         : friendlyApiError(response.status, rawMessage);
+    let retryAfterSeconds: number | undefined;
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter) : undefined;
+      message = retryAfterSeconds
+        ? `Too many requests. Please wait ${retryAfterSeconds} seconds and try again.`
+        : "Too many requests. Please wait a moment and try again.";
+    }
     const missingOptionalPhoto =
       response.status === 404 && optionalPhotoRequest(endpoint, options.method);
     if (typeof window !== "undefined") {
@@ -318,7 +326,7 @@ async function requestJson(
         emitSessionExpired();
       }
     }
-    throw Object.assign(new Error(message), { status: response.status });
+    throw Object.assign(new Error(message), { status: response.status, retryAfterSeconds });
   }
 
   if (endpoint.startsWith("/auth/change-password")) {

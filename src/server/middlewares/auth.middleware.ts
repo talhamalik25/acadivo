@@ -10,6 +10,24 @@ import { SubscriptionStatus } from "../constants/subscription.constant";
 import { Role } from "../models/role.model";
 import { UserStatus, UserType } from "../constants/roles.constant";
 import { sendError } from "../utils/response.util";
+import { rateLimit, rateLimitEnvInt } from "../utils/rateLimit.util";
+
+// Generous per-user budget for authenticated API traffic. Keyed by user+tenant
+// so many staff/parents behind one school NAT IP never share a bucket, while a
+// single abusive account is still capped. Sensitive endpoints (login, password,
+// email, imports, exports) keep their own stricter per-route limiters.
+const authenticatedApiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: rateLimitEnvInt("RATE_LIMIT_USER_PER_MINUTE", 600),
+  keyGenerator: (req) => `${req.user?.userId || req.ip || "unknown"}:${req.user?.schoolId || "platform"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many requests. Please wait a moment and try again.",
+    errors: ["Rate limit exceeded."],
+  },
+});
 
 export interface AuthenticatedUser extends JwtPayloadData {
   roleCode?: string;
@@ -116,22 +134,26 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       isSuperAdmin: user.userType === UserType.SUPER_ADMIN,
     };
 
-    if (school) {
-      const scope = await resolveBranchContext(user, school, req.get("X-Acadivo-Branch"));
-      Object.assign(scope, { userId: String(user._id), userType: user.userType });
-      const plan = school.status === "TRIAL" ? "FREE_TRIAL" : school.plan;
-      scope.plan = plan;
-      Object.assign(req.user, { plan, billingPlan: school.plan, organizationId: scope.organizationId, branchId: scope.branchId, isOrganizationOwner: scope.owner, isDemo: school.isDemo === true });
-      const requestPath = req.originalUrl.split("?")[0];
-      if (school.isDemo === true && !DEMO_SAFE_METHODS.has(req.method.toUpperCase()) && !demoWriteAllowed(req.method.toUpperCase(), requestPath)) {
-        return sendError(res, "You're exploring the public demo — this sample environment is read-only.", 403);
-      }
-      const schoolAdminCoreAdmissions = user.userType === UserType.SCHOOL_ADMIN && /^\/api\/receptionist\/(?:admissions(?:\/|$)|fee-structure-choices(?:\/|$)|class-categories(?:\/|$)|classes(?:\/|$)|academic-sessions(?:\/|$))/.test(requestPath);
-      const feature = routeFeature(requestPath);
-      if (feature && !schoolAdminCoreAdmissions && !hasFeature(plan, feature)) return sendError(res, `Your subscription does not include ${feature.toLowerCase().replaceAll("_", " ")}.`, 403);
-      return branchContext.run(scope, next);
-    }
-    next();
+    return authenticatedApiLimiter(req, res, () => {
+      void (async () => {
+        if (school) {
+          const scope = await resolveBranchContext(user, school, req.get("X-Acadivo-Branch"));
+          Object.assign(scope, { userId: String(user._id), userType: user.userType });
+          const plan = school.status === "TRIAL" ? "FREE_TRIAL" : school.plan;
+          scope.plan = plan;
+          Object.assign(req.user!, { plan, billingPlan: school.plan, organizationId: scope.organizationId, branchId: scope.branchId, isOrganizationOwner: scope.owner, isDemo: school.isDemo === true });
+          const requestPath = req.originalUrl.split("?")[0];
+          if (school.isDemo === true && !DEMO_SAFE_METHODS.has(req.method.toUpperCase()) && !demoWriteAllowed(req.method.toUpperCase(), requestPath)) {
+            return sendError(res, "You're exploring the public demo — this sample environment is read-only.", 403);
+          }
+          const schoolAdminCoreAdmissions = user.userType === UserType.SCHOOL_ADMIN && /^\/api\/receptionist\/(?:admissions(?:\/|$)|fee-structure-choices(?:\/|$)|class-categories(?:\/|$)|classes(?:\/|$)|academic-sessions(?:\/|$))/.test(requestPath);
+          const feature = routeFeature(requestPath);
+          if (feature && !schoolAdminCoreAdmissions && !hasFeature(plan, feature)) return sendError(res, `Your subscription does not include ${feature.toLowerCase().replaceAll("_", " ")}.`, 403);
+          return branchContext.run(scope, next);
+        }
+        next();
+      })().catch(next);
+    });
   } catch (error: any) {
     if (error.statusCode) return sendError(res, error.message, error.statusCode);
     if (error.name === "TokenExpiredError") {
