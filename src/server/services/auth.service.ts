@@ -330,6 +330,14 @@ export class AuthService {
     });
   }
 
+  static async updateProfile(userId: string, name: string) {
+    const updated = await withoutBranchScope(() =>
+      User.findByIdAndUpdate(userId, { $set: { name } }, { new: true }).select("name email")
+    );
+    if (!updated) throw { statusCode: 404, message: "Account not found." };
+    return { name: updated.name };
+  }
+
   static async confirmEmailChange(token: string) {
     return withoutBranchScope(async () => {
       const hashed = crypto.createHash("sha256").update(String(token || "")).digest("hex");

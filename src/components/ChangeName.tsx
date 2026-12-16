@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+import {authApi} from "@/lib/api";
+export default function ChangeName({currentName,onClose}:{currentName?:string,onClose:()=>void}){
+ const [name,setName]=useState(currentName||""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setDone("");try{const res=await authApi.updateProfile({name:name.trim()});setDone(res?.message||"Name updated successfully.");}catch(e:any){setError(e.message);}finally{setBusy(false);}}
+ return <div className="fixed inset-0 z-[100] grid place-items-center bg-black/30 p-4"><section role="dialog" aria-modal="true" aria-labelledby="name-heading" className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-lg"><h2 id="name-heading" className="text-xl font-bold">Change name</h2>{done?<><p role="status" className="my-4 text-sm">{done}</p><button onClick={onClose} className="rounded-lg bg-red-600 px-4 py-2 text-white">Done</button></>:<form onSubmit={submit} className="mt-4 space-y-4">{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<label className="block text-sm">Full name<input required type="text" autoComplete="name" minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label><div className="flex gap-3"><button disabled={busy} className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white">{busy?"Updating...":"Save name"}</button><button type="button" onClick={onClose} disabled={busy} className="rounded-lg border px-4 py-2 text-sm">Cancel</button></div></form>}</section></div>;
+}

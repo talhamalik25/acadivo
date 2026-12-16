@@ -393,6 +393,12 @@ export const authApi = {
       body: JSON.stringify(payload),
     });
   },
+  updateProfile: async (payload: { name: string }) => {
+    return apiFetch("/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
   confirmEmailChange: async (token: string) => {
     return apiFetch("/auth/confirm-email-change", {
       method: "POST",
