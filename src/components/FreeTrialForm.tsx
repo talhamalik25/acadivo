@@ -138,7 +138,7 @@ export function FreeTrialForm({ checkout = false, selectedPlan, onRegistered }: 
                   type="email"
                   name="schoolEmail"
                   required
-                  placeholder="admin@oakridge.edu.pk"
+                  placeholder="admin@yourschool.edu.pk"
                   value={formData.schoolEmail}
                   onChange={handleChange}
                   className="w-full pl-9 pr-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-medium text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"
@@ -215,7 +215,7 @@ export function FreeTrialForm({ checkout = false, selectedPlan, onRegistered }: 
                 type="email"
                 name="adminEmail"
                 required
-                placeholder="r.malik@oakridge.edu.pk"
+                placeholder="admin@yourschool.edu.pk"
                 value={formData.adminEmail}
                 onChange={handleChange}
                 className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-medium text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600"

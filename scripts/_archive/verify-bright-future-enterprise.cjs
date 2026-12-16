@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Auth and tenant-boundary smoke checks against the isolated local demo API. */
 const fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'..'),doc=JSON.parse(fs.readFileSync(path.join(root,'artifacts','enterprise-demo','demo-credentials.private.json'),'utf8'));
 const base='http://127.0.0.1:5019/api',slug=doc.school.slug;const results={logins:0,profileChecks:0,parentsLinked:0,rolePortalChecks:[],branchChecks:[],failures:[]},sessions=[];

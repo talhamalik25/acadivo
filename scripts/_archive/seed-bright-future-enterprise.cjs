@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Creates a wholly synthetic Bright Future Enterprise fixture in an isolated localhost database. */
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),db='acadivo_enterprise_demo',uri=`mongodb://127.0.0.1:27019/${db}?replicaSet=acadivoEnterpriseDemo`,demoRoot=path.join(root,'artifacts','enterprise-demo');

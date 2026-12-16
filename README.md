@@ -123,7 +123,7 @@ Public plan/quote endpoints under /api/subscription-payments reuse the existing 
 
 Optional isolated browser preview: run tests/payment-ui-preview.cjs with Node to use port 3001 and a separate .next-payment-qa build folder. For local fixture API testing only, set PAYMENT_TEST_PREVIEW=1 before running tests/subscription-payments.cjs; this keeps the mocked API on port 5000 with CORS for the preview. Do not use that test server as a real backend. Stop both processes after testing.
 
-Super-admin revenue uses APPROVED payment records and Asia/Karachi calendar boundaries for today/week/month/year. Demo seeding is opt-in through SEED_DEMO_DATA=true; analytics exclude schools explicitly marked isDemo. Previously seeded unmarked records are retained for manual review.
+Super-admin revenue uses APPROVED payment records and Asia/Karachi calendar boundaries for today/week/month/year.
 
 School logos use the authenticated school context and a validated, maximum 1 MB image stored in its private school profile. All school portals share that branding. Public academy branding uses the existing public/logo.png asset separately.
 

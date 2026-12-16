@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Start the isolated, loopback-only Enterprise demonstration API. */
 const crypto=require('node:crypto');
 process.env.NODE_ENV='development';

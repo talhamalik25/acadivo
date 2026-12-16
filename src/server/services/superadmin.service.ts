@@ -215,7 +215,7 @@ export class SuperAdminService {
   }
 
   static async getPendingSchools() {
-    const schools = await School.find({ status: SubscriptionStatus.PENDING_APPROVAL, isDemo: { $ne: true } }).sort({ createdAt: -1 }).lean();
+    const schools = await School.find({ status: SubscriptionStatus.PENDING_APPROVAL }).sort({ createdAt: -1 }).lean();
     const admins = await User.find({ schoolId: { $in: schools.map(s => s._id) }, userType: UserType.SCHOOL_ADMIN }).select("schoolId name email").lean();
     return schools.map(school => { const admin = admins.find(user => String(user.schoolId) === String(school._id)); return { ...school, adminName: admin?.name, adminEmail: admin?.email }; });
   }

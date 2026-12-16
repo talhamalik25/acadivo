@@ -24,7 +24,7 @@ import { SYSTEM_ROLES, UserType, UserStatus } from "../constants/roles.constant"
 import { SubscriptionStatus, SubscriptionPlan } from "../constants/subscription.constant";
 import { hashPassword } from "./password.util";
 
-const THROWAWAY_PASSWORD = process.env.SEED_DEMO_PASSWORD || "throwaway-Demo-2026";
+const THROWAWAY_PASSWORD = process.env.SEED_REPRO_PASSWORD || "throwaway-local-only";
 
 const PORTAL_ROLES = [
   { key: "admin", userType: UserType.SCHOOL_ADMIN, roleCode: "ROLE_SCHOOL_ADMIN", name: "Fake School Admin" },

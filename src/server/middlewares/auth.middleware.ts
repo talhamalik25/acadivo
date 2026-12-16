@@ -37,23 +37,6 @@ export interface AuthenticatedUser extends JwtPayloadData {
   branchId?: string | null;
   isOrganizationOwner?: boolean;
   isSuperAdmin: boolean;
-  isDemo?: boolean;
-}
-
-// Demo tenants (School.isDemo) are publicly explorable but strictly read-only.
-// Safe HTTP methods always pass; writes are limited to endpoints that cannot
-// mutate school records (previews, exports, reports, assistant Q&A, personal
-// preferences and session logout). Everything else is rejected centrally here
-// so no individual route can accidentally allow demo writes.
-const DEMO_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const DEMO_READ_ONLY_POST = /^\/api\/(?:auth\/logout|workspace\/(?:pinned-pages|notifications\/|assistant)|smart-reports\/)/;
-const DEMO_READ_ONLY_SEGMENT = /\/(?:preview|export|sheet|print|download|report|search|matrix|directory|summary|analytics|assistant)(?:\/|$)/;
-const DEMO_READ_ONLY_PATCH = /^\/api\/notices\/[^/]+\/read$/;
-
-function demoWriteAllowed(method: string, path: string): boolean {
-  if (method === "POST") return DEMO_READ_ONLY_POST.test(path) || DEMO_READ_ONLY_SEGMENT.test(path);
-  if (method === "PATCH") return DEMO_READ_ONLY_PATCH.test(path);
-  return false;
 }
 
 declare global {
@@ -95,7 +78,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     let school: any;
     if (user.userType !== UserType.SUPER_ADMIN && user.schoolId) {
       await expireTrials(user.schoolId.toString());
-      school = await School.findById(user.schoolId).select("status registrationType plan name address phone email accountStatus isDemo");
+      school = await School.findById(user.schoolId).select("status registrationType plan name address phone email accountStatus");
       if (!school) {
         return sendError(res, "Your school account could not be found. Contact your school administrator.", 403);
       }
@@ -141,11 +124,8 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
           Object.assign(scope, { userId: String(user._id), userType: user.userType });
           const plan = school.status === "TRIAL" ? "FREE_TRIAL" : school.plan;
           scope.plan = plan;
-          Object.assign(req.user!, { plan, billingPlan: school.plan, organizationId: scope.organizationId, branchId: scope.branchId, isOrganizationOwner: scope.owner, isDemo: school.isDemo === true });
+          Object.assign(req.user!, { plan, billingPlan: school.plan, organizationId: scope.organizationId, branchId: scope.branchId, isOrganizationOwner: scope.owner });
           const requestPath = req.originalUrl.split("?")[0];
-          if (school.isDemo === true && !DEMO_SAFE_METHODS.has(req.method.toUpperCase()) && !demoWriteAllowed(req.method.toUpperCase(), requestPath)) {
-            return sendError(res, "You're exploring the public demo — this sample environment is read-only.", 403);
-          }
           const schoolAdminCoreAdmissions = user.userType === UserType.SCHOOL_ADMIN && /^\/api\/receptionist\/(?:admissions(?:\/|$)|fee-structure-choices(?:\/|$)|class-categories(?:\/|$)|classes(?:\/|$)|academic-sessions(?:\/|$))/.test(requestPath);
           const feature = routeFeature(requestPath);
           if (feature && !schoolAdminCoreAdmissions && !hasFeature(plan, feature)) return sendError(res, `Your subscription does not include ${feature.toLowerCase().replaceAll("_", " ")}.`, 403);

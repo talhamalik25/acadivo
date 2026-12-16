@@ -117,21 +117,6 @@ export class PublicService {
       throw error;
     } finally { await session.endSession(); }
   }
-
-  // Public demo login details. Only enabled when DEMO_LOGIN_ENABLED=true and a
-  // demo password is configured; exposes nothing but the dedicated demo account.
-  static demoAccess() {
-    const password = process.env.DEMO_ACCOUNT_PASSWORD || process.env.SEED_DEMO_PASSWORD || "";
-    if (process.env.DEMO_LOGIN_ENABLED !== "true" || !password) return { enabled: false };
-    return {
-      enabled: true,
-      email: process.env.DEMO_ACCOUNT_EMAIL || "admin@apex.edu.pk",
-      password,
-      schoolSlug: process.env.DEMO_ACCOUNT_SCHOOL_SLUG || "apex",
-      schoolName: "Apex International Institute",
-      notice: "Public demo — all records are fictional sample data.",
-    };
-  }
 }
 
 

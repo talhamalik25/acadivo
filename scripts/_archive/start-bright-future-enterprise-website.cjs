@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Start a separate Next dev build directory on loopback, away from port 3000. */
 const {spawn}=require('node:child_process'),path=require('node:path'),fs=require('node:fs');
 const root=path.resolve(__dirname,'..'),next=path.join(root,'node_modules','next','dist','bin','next');if(!fs.existsSync(next))throw Error('Next.js is not installed in this workspace.');

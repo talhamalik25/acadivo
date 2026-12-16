@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Finalize credentials and local demo documentation after the service-backed seed. */
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),bcrypt=require('bcryptjs');
 const root=path.resolve(__dirname,'..'),base=path.join(root,'artifacts','enterprise-demo'),uri='mongodb://127.0.0.1:27019/acadivo_enterprise_demo?replicaSet=acadivoEnterpriseDemo';

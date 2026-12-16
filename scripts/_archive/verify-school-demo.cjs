@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 // Real HTTP verification against the configured database; no business record edits.
 const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert/strict');require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f);
 const mongoose=require('mongoose'),{env}=require('../src/server/config/env.ts'),{createApp}=require('../src/server/app.ts');

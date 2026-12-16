@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Explicitly requested, additive demo dataset. Run --preflight first, --apply to write.
    Only the named existing school is targeted. No email, real transfer or record deletion. */
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),crypto=require('node:crypto'),assert=require('node:assert/strict');

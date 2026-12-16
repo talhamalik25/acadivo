@@ -26,7 +26,6 @@ export interface ISchool extends Document {
   teacherCount: number;
   plan: SubscriptionPlan;
   registrationType?: "trial" | "paid";
-  isDemo?: boolean;
   status: SubscriptionStatus;
   trialStartedAt?: Date;
   trialEndsAt?: Date;
@@ -115,7 +114,6 @@ const SchoolSchema = new Schema<ISchool>(
       default: SubscriptionStatus.PENDING_APPROVAL,
     },
     registrationType: { type: String, enum: ["trial", "paid"], default: "trial" },
-    isDemo: { type: Boolean, default: false },
     trialStartedAt: { type: Date },
     trialEndsAt: { type: Date },
     logoUrl: { type: String },

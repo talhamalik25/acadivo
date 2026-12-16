@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 /* Destructive cleanup is limited to the exact isolated demo and needs --confirm. */
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net');const mongoose=require('mongoose');
 const root=path.resolve(__dirname,'..'),artifactRoot=path.resolve(root,'artifacts','enterprise-demo'),uri='mongodb://127.0.0.1:27019/acadivo_enterprise_demo?replicaSet=acadivoEnterpriseDemo';

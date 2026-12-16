@@ -1,3 +1,7 @@
+# Archived demo script - refuses to run in production.
+import os, sys
+if os.environ.get("NODE_ENV") == "production":
+    sys.exit("Refusing to run an archived demo script with NODE_ENV=production.")
 from pathlib import Path
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import A4

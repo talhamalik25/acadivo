@@ -1,3 +1,4 @@
+require("./_demo-guard.cjs");
 const {spawn}=require('node:child_process');const fs=require('node:fs');const path=require('node:path');const net=require('node:net');const mongoose=require('mongoose');
 const root=path.resolve(__dirname,'..');const port=27019;const dbPath=path.join(root,'artifacts','enterprise-demo','mongodb');const log=path.join(root,'artifacts','enterprise-demo','mongod-console.log');fs.mkdirSync(dbPath,{recursive:true});
 function probe(){return new Promise(resolve=>{const s=net.createConnection({host:'127.0.0.1',port},()=>{s.destroy();resolve(true)});s.setTimeout(600,()=>{s.destroy();resolve(false)});s.on('error',()=>resolve(false))})}
