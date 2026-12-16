@@ -173,6 +173,7 @@ async function requestJson(
   endpoint: string,
   options: RequestInit = {},
   retriedAfterRefresh = false,
+  retriedAfterCsrf = false,
 ) {
   let token = memoryAccessToken;
 
@@ -274,6 +275,22 @@ async function requestJson(
     };
   }
   rememberCsrf(data);
+
+  // A stale in-memory token (e.g. another tab re-logged in and rotated the
+  // cookie) fails the double-submit check. Re-read the current cookie value
+  // once and retry before surfacing the error.
+  if (
+    !retriedAfterCsrf &&
+    response.status === 403 &&
+    /csrf/i.test(String(data?.message || "")) &&
+    !["GET", "HEAD", "OPTIONS"].includes(
+      (options.method || "GET").toUpperCase(),
+    )
+  ) {
+    memoryCsrfToken = null;
+    await ensureCsrfToken();
+    return requestJson(endpoint, options, retriedAfterRefresh, true);
+  }
 
   if (!response.ok) {
     const rawMessage =
