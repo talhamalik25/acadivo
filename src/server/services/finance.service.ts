@@ -31,6 +31,7 @@ import { AcademicSession } from "../models/academicSession.model";
 import { Branch } from "../models/branch.model";
 
 const lateModels = new Set(["DISABLED", "ONE_TIME", "STAGES", "RECURRING"]);
+const OUTSTANDING_DIRECTORY_STATUSES = new Set(["UNPAID", "PARTIALLY_PAID", "OVERDUE"]);
 /** Resolves stored receipt-slip settings, falling back to defaults for older schools. */
 function receiptSlipSettingsFromProfile(profile: any) {
   const parsed = receiptSlipSettingsSchema.safeParse(profile?.documentSettings?.receiptSlipSettings);
@@ -317,6 +318,14 @@ export class FinanceService {
     return FinanceService.ledgerData(student, challans, payments);
   }
 
+  /** Raw stored `month` values that normalize to the requested fee month, so legacy/imported formats still match. */
+  private static async feeMonthStoredValues(schoolId: string, month: string) {
+    const key = feeMonth(month);
+    const stored: string[] = await withoutBranchScope(() => FeeChallan.distinct("month", { schoolId }).exec());
+    const matching = [...new Set(stored.filter((value) => feeMonthFromRecord(value) === key || feeMonthVariants(key).includes(String(value))))];
+    return matching.length ? matching : feeMonthVariants(key);
+  }
+
   static async getCollectionDirectory(schoolId: string, input: { month: string; academicSessionId: string; classCategoryId?: string; classId?: string; sectionId?: string; status?: string; search?: string; skip?: number; limit?: number }) {
     const month = feeMonth(input.month);
     const session: any = await AcademicSession.findOne({ _id: input.academicSessionId, schoolId }).select("name").lean();
@@ -340,7 +349,7 @@ export class FinanceService {
     const students = await Student.find(query).select("name studentId admissionNumber rollNumber classId className classCategoryName sectionId sectionName academicSessionId academicSessionName parentInfo.fatherName status feeStructureTitle").sort({ className: 1, rollNumber: 1, name: 1 }).skip(skip).limit(limit).lean();
     const total = await Student.countDocuments(query);
     const ids = students.map(student => student._id);
-    const challans: any[] = ids.length ? await FeeChallan.find({ schoolId, studentId: { $in: ids }, academicSession: session.name, month: { $in: feeMonthVariants(month) }, isVoided: { $ne: true }, status: { $ne: "VOIDED" } }).lean() : [];
+    const challans: any[] = ids.length ? await FeeChallan.find({ schoolId, studentId: { $in: ids }, academicSession: session.name, month: { $in: await FinanceService.feeMonthStoredValues(schoolId, month) }, isVoided: { $ne: true }, status: { $ne: "VOIDED" } }).lean() : [];
     const now = new Date();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(now);
     const groups = new Map<string, any[]>();
@@ -466,7 +475,7 @@ export class FinanceService {
   private static async buildChallanDirectoryQuery(schoolId: string, filter: { academicSession?:string; month?:string; classCategoryId?:string; classId?:string; sectionId?:string; search?:string }) {
     const query:any = { schoolId };
     if (filter.academicSession && filter.academicSession !== "ALL") query.academicSession = filter.academicSession;
-    if (filter.month && filter.month !== "ALL") query.month = { $in: feeMonthVariants(feeMonth(filter.month)) };
+    if (filter.month && filter.month !== "ALL") query.month = { $in: await FinanceService.feeMonthStoredValues(schoolId, filter.month) };
     if (filter.classId && filter.classId !== "ALL") query.classId = filter.classId;
     if (filter.sectionId && filter.sectionId !== "ALL") {
       const section:any=await SectionModel.findOne({_id:filter.sectionId,schoolId,...(filter.classId&&filter.classId!=="ALL"?{classId:filter.classId}:{})}).select("name classId").lean();
@@ -489,19 +498,21 @@ export class FinanceService {
 
   static async getChallanDirectory(schoolId:string, filter:{academicSession?:string;month?:string;classCategoryId?:string;classId?:string;sectionId?:string;status?:string;search?:string;skip?:number;limit?:number}) {
     const query=await FinanceService.buildChallanDirectoryQuery(schoolId,filter);
-    const skip=Math.max(0,Number(filter.skip||0)),limit=Math.min(100,Math.max(1,Number(filter.limit||50))),status=filter.status&&filter.status!=="ALL"?filter.status:undefined;
+    const skip=Math.max(0,Number(filter.skip||0)),limit=Math.min(100,Math.max(1,Number(filter.limit||50)));
+    const status=filter.status&&filter.status!=="ALL"?filter.status:undefined;
+    const matchesStatus=status==="OUTSTANDING"?(value:string)=>OUTSTANDING_DIRECTORY_STATUSES.has(value):status?(value:string)=>value===status:null;
     const decorate=(row:any,student:any)=>{const currentPayablePKR=FeeCalculationService.evaluateCurrentPayable(row).payableAmount;return {...row,studentIdLabel:student?.studentId||row.admissionNumber||"",fatherName:row.fatherName||student?.parentInfo?.fatherName||"",currentPayablePKR,remainingAmountPKR:currentPayablePKR,payableAmountPKR:Math.round((Number(row.paidAmountPKR||0)+currentPayablePKR)*100)/100,directoryStatus:challanDirectoryStatus(row,currentPayablePKR,new Date(),Boolean(getFreeChallanLabel(row)))};};
     const hydrate=async(rows:any[])=>{const studentIds=rows.map(row=>row.studentId).filter(Boolean);const students:any[]=studentIds.length?await Student.find({schoolId,_id:{$in:studentIds}}).select("studentId parentInfo.fatherName").lean():[];const byId=new Map(students.map(student=>[String(student._id),student]));return rows.map(row=>decorate(row,byId.get(String(row.studentId))));};
-    if(!status){const [rows,total]=await Promise.all([FeeChallan.find(query).sort({academicSession:-1,month:-1,className:1,rollNumber:1,studentName:1,_id:1}).skip(skip).limit(limit).lean(),FeeChallan.countDocuments(query)]);const items=await hydrate(rows);return {items,total,skip,limit,next:skip+items.length<total?skip+items.length:null};}
-    const items:any[]=[];let total=0;const cursor=FeeChallan.find(query).sort({academicSession:-1,month:-1,className:1,rollNumber:1,studentName:1,_id:1}).lean().cursor();
-    for await(const row of cursor){const item=decorate(row,null);if(item.directoryStatus!==status)continue;if(total>=skip&&items.length<limit)items.push(item);total++;}
+    if(!matchesStatus){const [rows,total]=await Promise.all([FeeChallan.find(query).sort({academicSession:-1,month:-1,className:1,rollNumber:1,studentName:1,_id:1}).skip(skip).limit(limit).lean(),FeeChallan.countDocuments(query)]);const items=await hydrate(rows);return {items,total,skip,limit,next:skip+items.length<total?skip+items.length:null,totals:null};}
+    const items:any[]=[];let total=0,payableTotalPKR=0;const payableStudentIds=new Set<string>();const cursor=FeeChallan.find(query).sort({academicSession:-1,month:-1,className:1,rollNumber:1,studentName:1,_id:1}).lean().cursor();
+    for await(const row of cursor){const item=decorate(row,null);if(!matchesStatus(item.directoryStatus))continue;if(total>=skip&&items.length<limit)items.push(item);total++;payableTotalPKR+=Number(item.currentPayablePKR||0);if(row.studentId)payableStudentIds.add(String(row.studentId));}
     const hydratedItems=await hydrate(items);
-    return {items:hydratedItems,total,skip,limit,next:skip+hydratedItems.length<total?skip+hydratedItems.length:null};
+    return {items:hydratedItems,total,skip,limit,next:skip+hydratedItems.length<total?skip+hydratedItems.length:null,totals:{payableTotalPKR:Math.round(payableTotalPKR*100)/100,studentCount:payableStudentIds.size}};
   }
 
   static async getChallanDirectoryIds(schoolId:string,filter:{academicSession?:string;month?:string;classCategoryId?:string;classId?:string;sectionId?:string;status?:string;search?:string}) {
     const query=await FinanceService.buildChallanDirectoryQuery(schoolId,filter), status=filter.status&&filter.status!=="ALL"?filter.status:undefined, ids:string[]=[];const cursor=FeeChallan.find(query).sort({academicSession:-1,month:-1,className:1,rollNumber:1,studentName:1,_id:1}).lean().cursor();
-    for await(const row of cursor){if(status){const payable=FeeCalculationService.evaluateCurrentPayable(row).payableAmount;if(challanDirectoryStatus(row,payable,new Date(),Boolean(getFreeChallanLabel(row)))!==status)continue;}ids.push(String(row._id));}
+    for await(const row of cursor){if(status){const payable=FeeCalculationService.evaluateCurrentPayable(row).payableAmount;const directoryStatus=challanDirectoryStatus(row,payable,new Date(),Boolean(getFreeChallanLabel(row)));if(status==="OUTSTANDING"?!OUTSTANDING_DIRECTORY_STATUSES.has(directoryStatus):directoryStatus!==status)continue;}ids.push(String(row._id));}
     return ids;
   }
 

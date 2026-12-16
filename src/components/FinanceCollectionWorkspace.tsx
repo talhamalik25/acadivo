@@ -62,6 +62,7 @@ interface ChallanRecord {
   status: "PAID" | "PENDING" | "PARTIAL" | "PARTIALLY_PAID" | "UNPAID" | "OVERDUE" | "ZERO_BALANCE" | "VOIDED" | "NO_FEE_GENERATED" | "FREE_ZERO_PAYABLE";
 }
 const formatPKR = (value: number) => Number(value || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const currentFeeMonth = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()).slice(0, 7);
 
 const STATUS_CHIP_LABELS: Record<string, string> = {
   ALL: "All",
@@ -81,7 +82,7 @@ export function FinanceCollectionWorkspace() {
   const { user } = useAuth();
   const canAdjustFees = Boolean(user?.permissions?.includes("fees.update"));
   const [search, setSearch] = useState("");
-  const [filterClass,setFilterClass]=useState(""),[filterMonth,setFilterMonth]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi"}).format(new Date()).slice(0,7)),[filterSection,setFilterSection]=useState(""),[filterCategory,setFilterCategory]=useState(""),[filterSession,setFilterSession]=useState("");
+  const [filterClass,setFilterClass]=useState(""),[filterMonth,setFilterMonth]=useState(currentFeeMonth),[filterSection,setFilterSection]=useState(""),[filterCategory,setFilterCategory]=useState(""),[filterSession,setFilterSession]=useState("");
   const [filterOptions,setFilterOptions]=useState<any>({classes:[],sections:[],categories:[],sessions:[]});
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [notice, setNotice] = useState<string | null>(null);
@@ -95,8 +96,22 @@ export function FinanceCollectionWorkspace() {
   const [successAutoPrint, setSuccessAutoPrint] = useState(true);
   const [ledger, setLedger] = useState<any>(null);
   const [openingLedger, setOpeningLedger] = useState(false);
+  const [view, setView] = useState<"pending" | "month">("pending");
+  const [pendingStatus, setPendingStatus] = useState("OUTSTANDING");
+  const [pendingMonth, setPendingMonth] = useState("ALL");
+  const [pendingSession, setPendingSession] = useState("");
+  const [pendingCategory, setPendingCategory] = useState("");
+  const [pendingClass, setPendingClass] = useState("");
+  const [pendingSection, setPendingSection] = useState("");
+  const [pendingSearch, setPendingSearch] = useState("");
+  const [pendingPage, setPendingPage] = useState(0);
+  const [pendingRows, setPendingRows] = useState<any[]>([]);
+  const [pendingTotal, setPendingTotal] = useState(0);
+  const [pendingTotals, setPendingTotals] = useState<{ payableTotalPKR: number; studentCount: number } | null>(null);
+  const [pendingLoading, setPendingLoading] = useState(true);
 
   const loadChallans = useCallback(async () => {
+    if (!filterMonth) { setChallans([]); setLoading(false); return; }
     setLoading(true);
     setLoadError("");
     try {
@@ -158,6 +173,59 @@ export function FinanceCollectionWorkspace() {
     void loadChallans();
   }, [loadChallans]);
 
+  const pendingSectionOptions = useMemo(() => {
+    const categoryClasses = pendingCategory
+      ? filterOptions.classes.filter((item: any) => String(item.classCategoryId) === pendingCategory).map((item: any) => String(item._id))
+      : null;
+    return filterOptions.sections.filter((section: any) => {
+      if (pendingClass && String(section.classId) !== pendingClass) return false;
+      if (categoryClasses && !categoryClasses.includes(String(section.classId))) return false;
+      return true;
+    });
+  }, [filterOptions.sections, filterOptions.classes, pendingClass, pendingCategory]);
+
+  const loadPending = useCallback(async () => {
+    setPendingLoading(true);
+    setLoadError("");
+    try {
+      const response = await financeApi.getChallanDirectory({
+        academicSession: pendingSession || "ALL",
+        month: pendingMonth || "ALL",
+        classCategoryId: pendingCategory || "ALL",
+        classId: pendingClass || "ALL",
+        sectionId: pendingSection || "ALL",
+        status: pendingStatus,
+        ...(pendingSearch.trim() ? { search: pendingSearch.trim() } : {}),
+        limit: 50,
+        skip: pendingPage * 50,
+      });
+      const data = response.data || {};
+      setPendingRows(data.items || []);
+      setPendingTotal(Number(data.total || 0));
+      setPendingTotals(data.totals || null);
+    } catch (error: any) {
+      setLoadError(error?.message || "Unable to load pending fee invoices.");
+      setPendingRows([]);
+      setPendingTotal(0);
+      setPendingTotals(null);
+    } finally {
+      setPendingLoading(false);
+    }
+  }, [pendingStatus, pendingMonth, pendingSession, pendingCategory, pendingClass, pendingSection, pendingSearch, pendingPage]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => void loadPending(), 250);
+    return () => clearTimeout(timeout);
+  }, [loadPending]);
+
+  useEffect(() => {
+    setPendingPage(0);
+  }, [pendingStatus, pendingMonth, pendingSession, pendingCategory, pendingClass, pendingSection, pendingSearch]);
+
+  useEffect(() => {
+    if (pendingSection && !pendingSectionOptions.some((section: any) => String(section._id) === pendingSection)) setPendingSection("");
+  }, [pendingSection, pendingSectionOptions]);
+
   // Deep link: /finance/collection?collect=<studentId> opens the collect
   // dialog straight away (used by the "Collect fee" shortcut on student rows).
   useEffect(() => {
@@ -208,6 +276,22 @@ export function FinanceCollectionWorkspace() {
     return () => { live = false; };
   }, []);
 
+  // Deep links from Generate fees: /finance/collection?view=pending&month=2026-12&classId=..&session=..
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const month = params.get("month") || "", classId = params.get("classId") || "", sectionId = params.get("sectionId") || "";
+    const session = params.get("session") || "", status = params.get("status") || "", query = params.get("q") || "";
+    if (params.get("view") === "pending" || month || classId || sectionId || session || status || query) setView("pending");
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) setPendingMonth(month);
+    if (classId) setPendingClass(classId);
+    if (sectionId) setPendingSection(sectionId);
+    if (session) setPendingSession(session);
+    if (["OUTSTANDING", "UNPAID", "PARTIALLY_PAID", "OVERDUE"].includes(status)) setPendingStatus(status);
+    if (query) setPendingSearch(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     let live = true;
     financeApi
@@ -238,6 +322,7 @@ export function FinanceCollectionWorkspace() {
   }, [filterSection, eligibleSectionOptions]);
 
   useRecordRefresh(loadChallans, ["finance"]);
+  useRecordRefresh(loadPending, ["finance"]);
   // Collect dialog: only the open challan lives here; per-payment detail state
   // now lives inside <PaymentDialog/>.
   const [selectedChallan, setSelectedChallan] = useState<CollectChallanInput | null>(
@@ -259,6 +344,21 @@ export function FinanceCollectionWorkspace() {
     });
   };
 
+  const openPendingCollect = (row: any) => {
+    setSelectedChallan({
+      id: String(row._id || ""),
+      studentId: String(row.studentId || ""),
+      studentName: row.studentName || "Student",
+      rollNo: row.rollNumber || "",
+      className: row.className || "",
+      sectionName: row.sectionName || "",
+      fatherName: row.fatherName || "",
+      admissionNo: row.admissionNumber || row.studentIdLabel || "",
+      challanNo: row.challanNumber || "",
+      monthKey: feeMonthFromRecord(row.month, row.dueDate) || undefined,
+    });
+  };
+
   const handleCollected = async ({
     firstChallanId,
     totalAmountPKR,
@@ -266,6 +366,7 @@ export function FinanceCollectionWorkspace() {
     receiptNumber,
   }: CollectedResult) => {
     await loadChallans();
+    void loadPending();
     setSelectedChallan(null);
     try {
       const receiptResponse = await financeApi.getReceipt(firstChallanId);
@@ -282,7 +383,7 @@ export function FinanceCollectionWorkspace() {
     setTimeout(() => setNotice(null), 4000);
   };
 
-  const handleVoidChallan = async (c: ChallanRecord) => {
+  const handleVoidChallan = async (c: { id: string; challanNo: string }) => {
     const reason = await requestReason(
       `Enter the reason for voiding challan ${c.challanNo}.`,
       "Void fee challan",
@@ -296,6 +397,7 @@ export function FinanceCollectionWorkspace() {
     }
 
     await loadChallans();
+    void loadPending();
     setNotice(`Challan ${c.challanNo} voided and audit log recorded.`);
     setTimeout(() => setNotice(null), 3500);
   };
@@ -358,6 +460,16 @@ export function FinanceCollectionWorkspace() {
   const collectionClassOptions=collectionClassRows.map((row:any)=>({value:String(row._id),label:collectionClassNameCounts.get(String(row.name||""))!>1?`${row.name} · ${row.classCategoryName||String(row._id).slice(-4)}`:row.name}));
   const collectionSectionNameCounts=new Map<string,number>(); for(const row of eligibleSectionOptions) {const key=`${row.classId}:${row.name}`;collectionSectionNameCounts.set(key,(collectionSectionNameCounts.get(key)||0)+1);}
   const collectionSectionOptions=eligibleSectionOptions.map((row:any)=>{const klass=filterOptions.classes.find((item:any)=>String(item._id)===String(row.classId));const repeated=collectionSectionNameCounts.get(`${row.classId}:${row.name}`)!>1;const label=filterClass?row.name:`${klass?.name||"Class"} · ${row.name}`;return{value:String(row._id),label:repeated?`${label} · ${String(row._id).slice(-4)}`:label};});
+  const pendingClassRows = filterOptions.classes.filter((row: any) => !pendingCategory || String(row.classCategoryId) === pendingCategory);
+  const pendingClassNameCounts = new Map<string, number>();
+  for (const row of pendingClassRows) pendingClassNameCounts.set(String(row.name || ""), (pendingClassNameCounts.get(String(row.name || "")) || 0) + 1);
+  const pendingClassOptions = pendingClassRows.map((row: any) => ({ value: String(row._id), label: pendingClassNameCounts.get(String(row.name || ""))! > 1 ? `${row.name} · ${row.classCategoryName || String(row._id).slice(-4)}` : row.name }));
+  const pendingCategoryOptions = [{ value: "", label: "All categories" }, ...filterOptions.categories.map((row: any) => ({ value: String(row._id), label: row.name }))];
+  const pendingSessionOptions = [{ value: "", label: "All sessions" }, ...filterOptions.sessions.map((row: any) => ({ value: String(row.name || ""), label: String(row.name || "") }))];
+  const pendingSectionSelectOptions = pendingSectionOptions.map((row: any) => {
+    const klass = filterOptions.classes.find((item: any) => String(item._id) === String(row.classId));
+    return { value: String(row._id), label: pendingClass ? row.name : `${klass?.name || "Class"} · ${row.name}` };
+  });
   const controlClass =
     "h-10 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 font-sans text-sm text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none";
 
@@ -443,8 +555,28 @@ export function FinanceCollectionWorkspace() {
       value: filterMonth,
       onChange: setFilterMonth,
       options: monthOptions,
+      allowAll: false,
     },
   ];
+
+  const pendingPageCount = Math.max(1, Math.ceil(pendingTotal / 50));
+  const pendingStatusOptions = [
+    { value: "OUTSTANDING", label: "All pending" },
+    { value: "UNPAID", label: "Unpaid" },
+    { value: "PARTIALLY_PAID", label: "Partially paid" },
+    { value: "OVERDUE", label: "Overdue" },
+  ];
+  const pendingMonthOptions = [{ value: "ALL", label: "All months" }, ...monthOptions];
+  const pendingStatusLabel = (status: string) =>
+    pendingStatusOptions.find((option) => option.value === status)?.label ||
+    ({ PAID: "Paid", FREE_ZERO_PAYABLE: "Free / zero payable", CANCELLED: "Cancelled" } as Record<string, string>)[status] ||
+    status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replace(/_/g, " ");
+  const pendingStatusBadge = (status: string) => {
+    if (status === "OVERDUE") return "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20";
+    if (status === "PARTIALLY_PAID") return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20";
+    if (status === "PAID") return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20";
+    return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20";
+  };
 
   return (
     <div className="space-y-5 pb-12 font-sans">
@@ -464,6 +596,237 @@ export function FinanceCollectionWorkspace() {
 
       <QuickCollect onSelect={setSelectedChallan} />
 
+      {/* View switch */}
+      <div className="print:hidden flex flex-wrap items-center gap-2" role="tablist" aria-label="Fee collection views">
+        {([["pending", "Pending fees"], ["month", "By student & month"]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+              view === id
+                ? "bg-red-600 text-white shadow-xs"
+                : "border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "pending" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <article className="flex items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3 shadow-xs">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-neutral-500">Students with pending fees</p>
+                <strong className="mt-1 block truncate text-xl font-semibold tabular-nums text-neutral-900">
+                  {pendingLoading ? "…" : pendingTotals ? pendingTotals.studentCount : "0"}
+                </strong>
+              </div>
+              <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <ListChecks className="h-4 w-4" strokeWidth={1.8} />
+              </span>
+            </article>
+            <article className="flex items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3 shadow-xs">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-neutral-500">Total amount due</p>
+                <strong className="mt-1 block truncate text-xl font-semibold tabular-nums text-neutral-900">
+                  {pendingLoading ? "…" : `PKR ${formatPKR(pendingTotals?.payableTotalPKR || 0)}`}
+                </strong>
+              </div>
+              <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
+                <BadgeDollarSign className="h-4 w-4" strokeWidth={1.8} />
+              </span>
+            </article>
+            <article className="flex items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3 shadow-xs">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-neutral-500">Fee invoices</p>
+                <strong className="mt-1 block truncate text-xl font-semibold tabular-nums text-neutral-900">
+                  {pendingLoading ? "…" : pendingTotal}
+                </strong>
+              </div>
+              <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
+                <ReceiptText className="h-4 w-4" strokeWidth={1.8} />
+              </span>
+            </article>
+          </div>
+
+          <section aria-label="Pending fee filters" className="print:hidden space-y-3 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+              <label className="block w-full xl:min-w-[260px] xl:flex-[2]">
+                <span className="mb-1 block text-xs font-medium text-neutral-600">Search</span>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={pendingSearch}
+                    onChange={(event) => setPendingSearch(event.target.value)}
+                    placeholder="Search by name, admission no. or roll no."
+                    className={`${controlClass} pl-9`}
+                  />
+                </div>
+              </label>
+              <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:flex xl:flex-[3] xl:items-end">
+                <PendingSelect label="Academic session" value={pendingSession} onChange={setPendingSession} options={pendingSessionOptions} />
+                <PendingSelect label="Class category" value={pendingCategory} onChange={(value) => { setPendingCategory(value); setPendingClass(""); setPendingSection(""); }} options={pendingCategoryOptions} />
+                <PendingSelect label="Class" value={pendingClass} onChange={(value) => { setPendingClass(value); setPendingSection(""); }} options={[{ value: "", label: "All classes" }, ...pendingClassOptions]} />
+                <PendingSelect label="Section" value={pendingSection} onChange={setPendingSection} options={[{ value: "", label: "All sections" }, ...pendingSectionSelectOptions]} />
+                <PendingSelect label="Month" value={pendingMonth} onChange={setPendingMonth} options={pendingMonthOptions} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter by fee status">
+              {pendingStatusOptions.map((option) => {
+                const active = pendingStatus === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPendingStatus(option.value)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none ${
+                      active ? "bg-red-600 text-white shadow-xs" : "border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+              <p role="status" className="ml-auto text-xs text-neutral-500">
+                {pendingLoading ? "Loading…" : `${pendingTotal} invoice${pendingTotal === 1 ? "" : "s"} · page ${pendingPage + 1} of ${pendingPageCount}`}
+              </p>
+            </div>
+          </section>
+
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-xs">
+            <div role="region" aria-label="Pending fee invoices table" tabIndex={0} className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20">
+              <table className="w-full border-collapse text-left font-sans text-sm">
+                <thead className="border-b border-neutral-200 bg-neutral-50">
+                  <tr>
+                    {["Challan No", "Student", "Class · Section", "Month", "Due date", "Billed", "Paid", "Balance due", "Status", ""].map((heading) => (
+                      <th key={heading} className={`whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 ${["Billed", "Paid", "Balance due"].includes(heading) ? "text-right" : ""}`}>
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {pendingLoading ? (
+                    <tr><td colSpan={10} className="px-3 py-10 text-center text-sm text-neutral-500">Loading pending fee invoices…</td></tr>
+                  ) : pendingRows.length === 0 ? (
+                    <tr><td colSpan={10} className="px-3 py-10 text-center text-sm text-neutral-500">No pending fee invoices match these filters.</td></tr>
+                  ) : (
+                    pendingRows.map((row: any) => {
+                      const monthKey = feeMonthFromRecord(row.month, row.dueDate);
+                      const monthLabel = monthKey ? feeMonthLabel(monthKey) : String(row.month || "—");
+                      const status = String(row.directoryStatus || "UNPAID");
+                      return (
+                        <tr key={String(row._id)} className="transition-colors hover:bg-neutral-50/60">
+                          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-neutral-700">{row.challanNumber || "—"}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center gap-2.5">
+                              <StudentAvatar student={{ name: row.studentName }} />
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-neutral-900">{row.studentName || "Student"}</p>
+                                <p className="truncate text-xs text-neutral-500">
+                                  {[row.rollNumber, row.admissionNumber || row.studentIdLabel, row.fatherName].filter(Boolean).join(" · ") || "—"}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-neutral-700">
+                            {[row.className, row.sectionName].filter(Boolean).join(" · ") || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-neutral-700">{monthLabel}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-neutral-700">{row.dueDate ? new Date(row.dueDate).toLocaleDateString() : "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-neutral-700">{formatPKR(row.totalAmountPKR)}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-neutral-700">{formatPKR(row.paidAmountPKR)}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-neutral-900">{formatPKR(row.currentPayablePKR)}</td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${pendingStatusBadge(status)}`}>
+                              {pendingStatusLabel(status)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openPendingCollect(row)}
+                                title="Collect payment"
+                                className="inline-flex h-8 items-center justify-center rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 motion-reduce:transition-none"
+                              >
+                                Collect
+                              </button>
+                              <button
+                                type="button"
+                                disabled={openingLedger}
+                                onClick={() => void openLedger(String(row.studentId || ""))}
+                                title="View student fee account"
+                                className="inline-flex h-8 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
+                              >
+                                Fee account
+                              </button>
+                              {Number(row.paidAmountPKR || 0) > 0 && (
+                                <button
+                                  type="button"
+                                  disabled={openingReceipt}
+                                  onClick={() => void openReceipt(String(row._id))}
+                                  title="View or print receipt"
+                                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:opacity-60 motion-reduce:transition-none"
+                                >
+                                  <Printer className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
+                                  <span>Receipt</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleVoidChallan({ id: String(row._id), challanNo: String(row.challanNumber || "") })}
+                                title="Void challan"
+                                className="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                              >
+                                Void
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {!pendingLoading && pendingTotal > 50 && (
+              <div className="flex items-center justify-between border-t border-neutral-200 px-3 py-2.5">
+                <p className="text-xs text-neutral-500">
+                  Showing {pendingPage * 50 + 1}–{Math.min(pendingTotal, pendingPage * 50 + pendingRows.length)} of {pendingTotal} invoices
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pendingPage === 0}
+                    onClick={() => setPendingPage((page) => Math.max(0, page - 1))}
+                    className="inline-flex h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pendingPage + 1 >= pendingPageCount}
+                    onClick={() => setPendingPage((page) => page + 1)}
+                    className="inline-flex h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {loadError && (
         <p
           role="alert"
@@ -479,6 +842,7 @@ export function FinanceCollectionWorkspace() {
         </div>
       )}
 
+      {view === "month" && (<>
       {/* KPI Cards */}
       <div className="space-y-2">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -569,14 +933,16 @@ export function FinanceCollectionWorkspace() {
                       onChange={(event) => filter.onChange(event.target.value)}
                       className={`${controlClass} appearance-none truncate pr-8`}
                     >
-                      <option value="">
-                        All{" "}
-                        {filter.label.toLowerCase() === "class"
-                          ? "classes"
-                          : filter.label.toLowerCase() === "class category"
-                            ? "categories"
-                            : filter.label.toLowerCase() + "s"}
-                      </option>
+                      {filter.allowAll !== false && (
+                        <option value="">
+                          All{" "}
+                          {filter.label.toLowerCase() === "class"
+                            ? "classes"
+                            : filter.label.toLowerCase() === "class category"
+                              ? "categories"
+                              : filter.label.toLowerCase() + "s"}
+                        </option>
+                      )}
                       {options.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
@@ -602,7 +968,7 @@ export function FinanceCollectionWorkspace() {
               setFilterCategory("");
               setFilterClass("");
               setFilterSection("");
-              setFilterMonth("");
+              setFilterMonth(currentFeeMonth());
             }}
             className="inline-flex h-10 shrink-0 items-center justify-center self-start rounded-lg px-3 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 lg:self-end motion-reduce:transition-none"
           >
@@ -886,13 +1252,14 @@ export function FinanceCollectionWorkspace() {
           </table>
         </div>
       </div>
+      </>)}
 
       {selectedChallan && (
         <PaymentDialog
           challan={selectedChallan}
           canAdjustFees={canAdjustFees}
           slipSettings={slipSettings}
-          defaultMonthKey={filterMonth}
+          defaultMonthKey={view === "pending" ? (pendingMonth === "ALL" ? undefined : pendingMonth) : filterMonth}
           onClose={() => setSelectedChallan(null)}
           onCollected={handleCollected}
         />
@@ -917,3 +1284,35 @@ export function FinanceCollectionWorkspace() {
   );
 }
 
+
+function PendingSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <label className="block min-w-0 xl:flex-1">
+      <span className="mb-1 block truncate text-xs font-medium text-neutral-600">{label}</span>
+      <div className="relative">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-10 w-full min-w-0 appearance-none rounded-lg border border-neutral-300 bg-white px-3 pr-8 font-sans text-sm text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 motion-reduce:transition-none"
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+      </div>
+    </label>
+  );
+}

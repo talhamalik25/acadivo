@@ -2,6 +2,7 @@
 import { RecordFilters, matchesRecordSearch } from "./RecordFilters";
 import { challanPrintGroups } from "@/lib/fee-math";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import SessionStartVouchers from "./SessionStartVouchers";
 import { apiFetch } from "@/lib/api";
 import { financeApi } from "@/lib/financeApi";
@@ -51,6 +52,8 @@ const challanStatusBadgeClass = (status: string) => {
   return "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-500/20";
 };
 export default function ChallanWorkspace({ initialTab = "generated" }: { initialTab?: "generated" | "generate" | "session-start" }) {
+  const pathname = usePathname();
+  const router = useRouter();
   const [pdfUrl, setPdfUrl] = useState("");
   const [pdfReady, setPdfReady] = useState(false);
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
@@ -267,7 +270,11 @@ export default function ChallanWorkspace({ initialTab = "generated" }: { initial
       const refreshed = await load();
       const created = summaries.reduce((sum, item) => sum + Number(item.createdCount || 0), 0);
       const duplicates = summaries.reduce((sum, item) => sum + Number(item.existingCount || 0), 0);
-      setNotice(`Generated ${created} invoice(s); ${duplicates} already existed. Printing uses saved invoices and creates no payments.${failures.length ? ` ${failures.length} class batch(es) need retry.` : ""}`);
+      const skippedText = preview.missing.length
+        ? ` Skipped ${preview.missing.length} student(s) with no eligible fee structure (${preview.missing.slice(0, 5).map((x: any) => x.name).join(", ")}${preview.missing.length > 5 ? ", …" : ""}).`
+        : "";
+      const zeroText = preview.zero ? ` ${preview.zero} free / zero-fee student(s) need no collection.` : "";
+      setNotice(`Generated ${created} invoice(s); ${duplicates} already existed.${zeroText}${skippedText} Printing uses saved invoices and creates no payments.${failures.length ? ` ${failures.length} class batch(es) need retry.` : ""}`);
       setGeneratedViewAction(created>0);
       if (failures.length) setError(failures.join(" · "));
       const printable = generationIds.map((id) => refreshed?.challans.find((item: any) => String(item.studentId) === id)).filter(Boolean);
@@ -389,6 +396,16 @@ export default function ChallanWorkspace({ initialTab = "generated" }: { initial
   const duplicateDirectorySections=new Map<string,number>();for(const item of filteredDirectorySections){const key=`${item.classId}:${item.name}`;duplicateDirectorySections.set(key,(duplicateDirectorySections.get(key)||0)+1);}
   const sectionOptions=filteredDirectorySections.map((item:any)=>{const klass=(options.classes||[]).find((row:any)=>String(row._id)===String(item.classId));const repeated=duplicateDirectorySections.get(`${item.classId}:${item.name}`)!>1;const label=directoryFilters.classId==="ALL"?`${klass?.name||"Class"} · ${item.name}`:item.name;return{value:String(item._id),label:repeated?`${label} · ${String(item._id).slice(-4)}`:label};});
   function viewNewlyGenerated(){const session=options.sessions.find((item:any)=>String(item._id)===form.academicSessionId)?.name||"ALL";setDirectoryFilters(current=>({...current,academicSession:session,month:form.month||"ALL",classId:form.classId==="ALL"?"ALL":form.classId,sectionId:form.sectionId||"ALL"}));setDirectoryPage(0);setSelectedGenerated([]);setGeneratedViewAction(false);setActiveTab("generated");}
+  function viewInCollectFees(){
+    const sessionName=options.sessions?.find((item:any)=>String(item._id)===form.academicSessionId)?.name||"";
+    const params=new URLSearchParams({view:"pending",status:"OUTSTANDING"});
+    if(form.month)params.set("month",form.month);
+    if(form.classId&&form.classId!=="ALL")params.set("classId",form.classId);
+    if(form.classId&&form.classId!=="ALL"&&form.sectionId)params.set("sectionId",form.sectionId);
+    if(sessionName)params.set("session",sessionName);
+    const base=(pathname||"").replace(/\/(generate|challans)\/?$/,"/collection")||"/finance/collection";
+    router.push(`${base}?${params.toString()}`);
+  }
   const controlClass =
     "h-10 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 font-sans text-sm font-normal text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:bg-neutral-50 disabled:text-neutral-500 motion-reduce:transition-none";
 
@@ -483,13 +500,22 @@ export default function ChallanWorkspace({ initialTab = "generated" }: { initial
         >
           <span>{notice}</span>
           {generatedViewAction && (
-            <button
-              type="button"
-              onClick={viewNewlyGenerated}
-              className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 motion-reduce:transition-none"
-            >
-              View Fee invoices
-            </button>
+            <span className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={viewNewlyGenerated}
+                className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 motion-reduce:transition-none"
+              >
+                View Fee invoices
+              </button>
+              <button
+                type="button"
+                onClick={viewInCollectFees}
+                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30 motion-reduce:transition-none"
+              >
+                View in Collect fees
+              </button>
+            </span>
           )}
         </div>
       )}
