@@ -138,13 +138,27 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   }
 
   const isLogin = pathname === "/login";
+  const isAuthPage =
+    isLogin ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password";
   return (
-    <div className={isLogin ? "marketing-site ac-login-chrome" : "marketing-site"}>
+    <div
+      className={
+        isLogin
+          ? "marketing-site ac-login-chrome ac-auth-chrome"
+          : isAuthPage
+            ? "marketing-site ac-auth-chrome"
+            : "marketing-site"
+      }
+    >
       {!isLogin && <Navbar />}
       <main className="flex-grow"><RouteMotion>{children}</RouteMotion></main>
       {!isLogin && <Footer />}
       <WebsiteGuide />
-      <Presence show={!!feedback} kind="toast">{feedback && <div className={`fixed bottom-4 right-4 z-[100] max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl ${feedback.type === "error" ? "border-red-300 bg-red-50 text-red-900" : "border-emerald-300 bg-emerald-50 text-emerald-900"}`} role="status">{feedback.message}<button aria-label="Dismiss notification" className="ml-4 shrink-0 font-bold" onClick={()=>setFeedback(null)}>×</button></div>}</Presence>
+      {!isLogin && (
+        <Presence show={!!feedback} kind="toast">{feedback && <div className={`fixed bottom-4 right-4 z-[100] max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl ${feedback.type === "error" ? "border-red-300 bg-red-50 text-red-900" : "border-emerald-300 bg-emerald-50 text-emerald-900"}`} role="status">{feedback.message}<button aria-label="Dismiss notification" className="ml-4 shrink-0 font-bold" onClick={()=>setFeedback(null)}>×</button></div>}</Presence>
+      )}
     </div>
   );
 }

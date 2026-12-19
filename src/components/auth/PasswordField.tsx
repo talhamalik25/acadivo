@@ -69,7 +69,7 @@ export function PasswordField({
           placeholder="Enter your password"
           aria-invalid={hasError}
           aria-describedby={mergedDescribedBy}
-          className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-12 text-sm text-zinc-950 placeholder:text-zinc-400 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 motion-reduce:transition-none ${
+          className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-12 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 motion-reduce:transition-none ${
             hasError
               ? "border-red-400 focus:border-brand-600 focus:ring-red-600/15 dark:border-red-500"
               : "border-zinc-300 hover:border-zinc-400 focus:border-brand-600 focus:ring-red-600/10 dark:border-zinc-700 dark:hover:border-zinc-600 dark:focus:border-red-500"

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type RefObject } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Loader2, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, Info, Loader2, Mail, X } from "lucide-react";
 import { PasswordField } from "./PasswordField";
 import { SchoolCodeField } from "./SchoolCodeField";
 
@@ -17,9 +17,9 @@ export interface LoginFormProps {
   onPasswordChange: (value: string) => void;
   showPassword: boolean;
   onToggleShowPassword: () => void;
-  rememberDevice: boolean;
-  onRememberDeviceChange: (checked: boolean) => void;
   isSubmitting: boolean;
+  sessionNotice: string | null;
+  onDismissSessionNotice: () => void;
   loginMessage: string | null;
   feedbackIsError: boolean;
   shakeKey: number;
@@ -38,9 +38,9 @@ export function LoginForm({
   onPasswordChange,
   showPassword,
   onToggleShowPassword,
-  rememberDevice,
-  onRememberDeviceChange,
   isSubmitting,
+  sessionNotice,
+  onDismissSessionNotice,
   loginMessage,
   feedbackIsError,
   shakeKey,
@@ -60,24 +60,50 @@ export function LoginForm({
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600 dark:text-red-400">
           Welcome back
         </p>
-        <h1 className="mt-2.5 text-[28px] font-semibold leading-[1.15] tracking-tight text-zinc-950 dark:text-white sm:text-[32px] [text-wrap:balance]">
+        <h1 className="ac-form-headline mt-2.5 text-[clamp(32px,3vw,44px)] font-semibold leading-[1.1] tracking-tight [text-wrap:balance]">
           {schoolSlug ? (
             <>School portal sign{"\u00A0"}in</>
           ) : (
             <>Your school day starts{"\u00A0"}here.</>
           )}
         </h1>
-        <p className="mt-2.5 text-[14px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+        <p className="mt-3.5 max-w-[360px] text-[14px] leading-relaxed text-zinc-600 [text-wrap:balance] dark:text-zinc-400">
           {schoolSlug
             ? `Use your school account for ${schoolSlug.replace(/-/g, " ")}.`
             : "For school staff, teachers and parents. Use the account your school gave you."}
         </p>
       </div>
 
+      {/* Calm inline session-ended / info notice */}
+      {sessionNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-3 text-[13px] leading-5 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          <div className="flex items-start gap-2.5">
+            <Info
+              size={17}
+              className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400"
+              aria-hidden="true"
+            />
+            <span>{sessionNotice}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss session notice"
+            onClick={onDismissSessionNotice}
+            className="shrink-0 rounded-md p-1 text-amber-800 transition-colors hover:bg-amber-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/40 dark:text-amber-300 dark:hover:bg-amber-900/60"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       <form
         key={shakeKey}
         onSubmit={onSubmit}
-        className={`ac-login-stagger-2 mt-7 space-y-4 ${
+        className={`ac-login-stagger-2 mt-6 space-y-4 ${
           hasError && shakeKey > 0 ? "ac-login-shake" : ""
         }`}
       >
@@ -108,7 +134,7 @@ export function LoginForm({
               placeholder="you@school.edu"
               aria-invalid={hasError}
               aria-describedby={feedbackId}
-              className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-4 text-sm text-zinc-950 placeholder:text-zinc-400 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 motion-reduce:transition-none ${
+              className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-4 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 motion-reduce:transition-none ${
                 hasError
                   ? "border-red-400 focus:border-brand-600 focus:ring-red-600/15 dark:border-red-500"
                   : "border-zinc-300 hover:border-zinc-400 focus:border-brand-600 focus:ring-red-600/10 dark:border-zinc-700 dark:hover:border-zinc-600 dark:focus:border-red-500"
@@ -129,18 +155,8 @@ export function LoginForm({
           disabled={isSubmitting}
         />
 
-        {/* 3. Remember device + Forgot password */}
-        <div className="flex items-center justify-between gap-3 pt-0.5">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-zinc-700 select-none dark:text-zinc-300">
-            <input
-              type="checkbox"
-              checked={rememberDevice}
-              disabled={isSubmitting}
-              onChange={(event) => onRememberDeviceChange(event.target.checked)}
-              className="h-4 w-4 rounded border-zinc-300 text-brand-600 focus:ring-2 focus:ring-brand-600/30 dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            <span>Remember this device</span>
-          </label>
+        {/* 3. Forgot password */}
+        <div className="flex items-center justify-end pt-0.5">
           <Link
             href="/forgot-password"
             className="rounded text-[13px] font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-red-400 dark:hover:text-red-300 motion-reduce:transition-none"
@@ -165,7 +181,7 @@ export function LoginForm({
           />
         </div>
 
-        {/* Inline error / status alert */}
+        {/* Inline error / status alert (wrong password, 429, network, etc.) */}
         {loginMessage && (
           <div
             id="login-feedback"

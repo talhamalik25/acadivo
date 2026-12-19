@@ -16,7 +16,7 @@ export function AuthLayout({ schoolSlug, children }: AuthLayoutProps) {
   };
 
   return (
-    <div className="relative min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="relative min-h-screen overflow-x-hidden bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
       {/* Top-right secondary "Start free trial" link floating over the page */}
       <div className="pointer-events-none absolute right-5 top-4 z-20 flex items-center lg:right-8 lg:top-7">
         <Link

@@ -1,6 +1,24 @@
 /* Public sign-in: presentation only; authentication and portal routing stay shared. */
-.marketing-site.ac-login-chrome .ac-guide-launcher {
+.marketing-site.ac-login-chrome .ac-guide-launcher,
+.marketing-site.ac-auth-chrome .ac-guide-launcher {
   display: none;
+}
+
+/* Override marketing-identity/premium h1/h2 color and tracking rules on the login page */
+.marketing-site.ac-login-chrome .ac-brand-headline {
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.marketing-site.ac-login-chrome .ac-form-headline {
+  color: #09090b;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.dark .marketing-site.ac-login-chrome .ac-form-headline {
+  color: #fafafa;
 }
 
 @keyframes ac-login-fade-up {
@@ -11,6 +29,15 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes ac-login-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
   }
 }
 
@@ -38,6 +65,14 @@
   animation: ac-login-fade-up 240ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
 }
 
+.ac-login-float {
+  animation: ac-login-float 6s ease-in-out infinite;
+}
+
+.ac-login-float-delayed {
+  animation: ac-login-float 6s ease-in-out 1.2s infinite;
+}
+
 .ac-login-shake {
   animation: ac-login-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
@@ -61,6 +96,8 @@
   .ac-login-stagger-1,
   .ac-login-stagger-2,
   .ac-login-stagger-3,
+  .ac-login-float,
+  .ac-login-float-delayed,
   .ac-login-shake {
     animation: none !important;
   }

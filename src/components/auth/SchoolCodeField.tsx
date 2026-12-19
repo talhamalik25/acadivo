@@ -104,7 +104,7 @@ export function SchoolCodeField({
               onChange={(event) => onSchoolCodeChange(event.target.value)}
               placeholder="e.g. greenfield"
               aria-describedby="school-code-hint"
-              className="ac-login-input h-12 w-full rounded-[11px] border border-zinc-300 bg-white pl-10 pr-4 text-sm text-zinc-950 placeholder:text-zinc-400 transition-colors hover:border-zinc-400 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-red-600/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:hover:border-zinc-600 dark:focus:border-red-500 motion-reduce:transition-none"
+              className="ac-login-input h-12 w-full rounded-[11px] border border-zinc-300 bg-white pl-10 pr-4 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors hover:border-zinc-400 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-red-600/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:hover:border-zinc-600 dark:focus:border-red-500 motion-reduce:transition-none"
             />
           </div>
           <p

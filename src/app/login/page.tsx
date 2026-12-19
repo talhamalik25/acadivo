@@ -15,8 +15,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberDevice, setRememberDevice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [loginMessage, setLoginMessage] = useState<string | null>(null);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
@@ -32,9 +32,24 @@ export default function LoginPage() {
       portal: "A portal is not currently configured for your role. Please contact your school administrator.",
     };
     if (reason && messages[reason]) {
-      setLoginMessage(messages[reason]);
-      setFeedbackIsError(true);
+      if (reason === "session" || reason === "expired") {
+        setSessionNotice(messages[reason]);
+      } else {
+        setLoginMessage(messages[reason]);
+        setFeedbackIsError(true);
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    const onFeedback = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: string; message?: string }>).detail;
+      if (detail?.message && /session has ended|session expired|sign in again/i.test(detail.message)) {
+        setSessionNotice(detail.message);
+      }
+    };
+    window.addEventListener("acadivo:feedback", onFeedback);
+    return () => window.removeEventListener("acadivo:feedback", onFeedback);
   }, []);
 
   const attemptLogin = async (emailValue: string, passwordValue: string, slugValue: string | null, domainValue: string) => {
@@ -135,9 +150,9 @@ export default function LoginPage() {
         }}
         showPassword={showPassword}
         onToggleShowPassword={() => setShowPassword((prev) => !prev)}
-        rememberDevice={rememberDevice}
-        onRememberDeviceChange={setRememberDevice}
         isSubmitting={isSubmitting}
+        sessionNotice={sessionNotice}
+        onDismissSessionNotice={() => setSessionNotice(null)}
         loginMessage={loginMessage}
         feedbackIsError={feedbackIsError}
         shakeKey={shakeKey}
