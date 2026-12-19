@@ -5,11 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, ArrowRight } from "lucide-react";
 import PublicLogo from "@/components/PublicLogo";
-import {LocationSelector} from "./MarketSelector";
-export function Navbar() {
+import { LocationSelector } from "./MarketSelector";
+
+export function Navbar({ variant = "default" }: { variant?: "default" | "auth" }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const isLogin = pathname === "/login";
+  const isAuth = variant === "auth" || pathname === "/login";
   const links = [
     ["Features", "/features"],
     ["Pricing", "/pricing"],
@@ -18,37 +19,31 @@ export function Navbar() {
     ["About", "/about"],
     ["Contact", "/contact"],
   ];
+
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
-  if (isLogin) {
-    return (
-      <header className="m-navigation ac-login-nav">
-        <div className="m-wrap m-nav-row">
-          <Link href="/" aria-label="Acadivo home">
-            <PublicLogo className="w-36 sm:w-40" />
-          </Link>
-          <div className="m-nav-actions">
-            <Link href="/free-trial" className="m-button">
-              Start Free Trial <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
-      </header>
-    );
-  }
+
   return (
-    <header className="m-navigation">
-      <div className="m-announcement">
-        <span>Portal guides & setup guidance included.</span>
-        <Link href="/free-trial">
-          Try Free Now <ArrowRight size={13} />
-        </Link>
-        <span className="m-announcement-note">
-          14-day trial · Approval required
-        </span>
-      </div>
-      <div className="m-wrap m-nav-row">
+    <header
+      className={
+        isAuth
+          ? "m-navigation !bg-white/90 backdrop-blur-md !border-b !border-zinc-200/85"
+          : "m-navigation"
+      }
+    >
+      {!isAuth && (
+        <div className="m-announcement">
+          <span>Portal guides &amp; setup guidance included.</span>
+          <Link href="/free-trial">
+            Try Free Now <ArrowRight size={13} />
+          </Link>
+          <span className="m-announcement-note">
+            14-day trial · Approval required
+          </span>
+        </div>
+      )}
+      <div className={`m-wrap m-nav-row ${isAuth ? "!min-h-16" : ""}`}>
         <Link href="/" aria-label="Acadivo home">
           <PublicLogo className="w-36 sm:w-40" />
         </Link>
@@ -63,9 +58,22 @@ export function Navbar() {
             </Link>
           ))}
         </nav>
-        <div className="m-nav-actions"><LocationSelector/>
-          <Link href="/login">Portal login</Link>
-          <Link href="/free-trial" className="m-button">
+        <div className="m-nav-actions">
+          <LocationSelector />
+          <Link
+            href="/login"
+            aria-current={pathname === "/login" ? "page" : undefined}
+          >
+            Portal login
+          </Link>
+          <Link
+            href="/free-trial"
+            className={
+              isAuth
+                ? "m-button m-button-outline !min-h-10 !px-4 !py-2 !bg-white !border-[#d7dbe1] !text-[#1f2430] !shadow-none hover:!bg-[#f7f8fa] hover:!border-[#bfc5ce]"
+                : "m-button"
+            }
+          >
             Start Free Trial <ArrowRight size={15} />
           </Link>
         </div>
@@ -103,15 +111,19 @@ export function Navbar() {
               {label}
             </Link>
           ))}
-          <Link href="/login" onClick={() => setOpen(false)}>
+          <Link
+            href="/login"
+            onClick={() => setOpen(false)}
+            aria-current={pathname === "/login" ? "page" : undefined}
+          >
             Portal login
           </Link>
           <Link
             href="/free-trial"
-            className="m-button"
+            className={isAuth ? "m-button m-button-outline" : "m-button"}
             onClick={() => setOpen(false)}
           >
-            Try Free Now <ArrowRight size={15} />
+            {isAuth ? "Start Free Trial" : "Try Free Now"} <ArrowRight size={15} />
           </Link>
         </nav>
       </Presence>

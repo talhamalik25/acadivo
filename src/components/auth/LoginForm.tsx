@@ -56,18 +56,18 @@ export function LoginForm({
 
   return (
     <div className="w-full max-w-[420px]">
-      <div className="ac-login-stagger-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600 dark:text-red-400">
+      <div className="animate-login-fade-up-1 motion-reduce:animate-none">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B80009] dark:text-red-400">
           Welcome back
         </p>
-        <h1 className="ac-form-headline mt-2.5 text-[clamp(32px,3vw,44px)] font-semibold leading-[1.1] tracking-tight [text-wrap:balance]">
+        <h1 className="mt-2.5 text-[clamp(32px,3vw,44px)] !font-bold leading-[1.12] !tracking-[-0.02em] !text-[#0F1115] [text-wrap:balance] dark:!text-white">
           {schoolSlug ? (
             <>School portal sign{"\u00A0"}in</>
           ) : (
             <>Your school day starts{"\u00A0"}here.</>
           )}
         </h1>
-        <p className="mt-3.5 max-w-[360px] text-[14px] leading-relaxed text-zinc-600 [text-wrap:balance] dark:text-zinc-400">
+        <p className="mt-3.5 max-w-[360px] text-[15px] leading-relaxed text-[#5B6270] [text-wrap:balance] dark:text-zinc-400">
           {schoolSlug
             ? `Use your school account for ${schoolSlug.replace(/-/g, " ")}.`
             : "For school staff, teachers and parents. Use the account your school gave you."}
@@ -103,15 +103,15 @@ export function LoginForm({
       <form
         key={shakeKey}
         onSubmit={onSubmit}
-        className={`ac-login-stagger-2 mt-6 space-y-4 ${
-          hasError && shakeKey > 0 ? "ac-login-shake" : ""
+        className={`animate-login-fade-up-2 mt-6 space-y-4 motion-reduce:animate-none ${
+          hasError && shakeKey > 0 ? "animate-login-shake" : ""
         }`}
       >
         {/* 1. Email */}
         <div>
           <label
             htmlFor="login-email"
-            className="block text-[13px] font-medium text-zinc-800 dark:text-zinc-200"
+            className="block text-sm font-semibold text-[#1F2430] dark:text-zinc-200"
           >
             Account email
           </label>
@@ -119,7 +119,7 @@ export function LoginForm({
             <Mail
               size={17}
               aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737A89]"
             />
             <input
               id="login-email"
@@ -134,7 +134,7 @@ export function LoginForm({
               placeholder="you@school.edu"
               aria-invalid={hasError}
               aria-describedby={feedbackId}
-              className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-4 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 motion-reduce:transition-none ${
+              className={`h-12 w-full rounded-[11px] border bg-white pl-10 pr-4 text-base text-[#0F1115] placeholder:text-[#737A89] transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 [&:-webkit-autofill]:shadow-[0_0_0_1000px_#ffffff_inset] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f1115] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:[&:-webkit-autofill]:shadow-[0_0_0_1000px_#18181b_inset] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#fafafa] motion-reduce:transition-none ${
                 hasError
                   ? "border-red-400 focus:border-brand-600 focus:ring-red-600/15 dark:border-red-500"
                   : "border-zinc-300 hover:border-zinc-400 focus:border-brand-600 focus:ring-red-600/10 dark:border-zinc-700 dark:hover:border-zinc-600 dark:focus:border-red-500"
@@ -155,17 +155,17 @@ export function LoginForm({
           disabled={isSubmitting}
         />
 
-        {/* 3. Forgot password */}
+        {/* 3. Forgot password (right-aligned) */}
         <div className="flex items-center justify-end pt-0.5">
           <Link
             href="/forgot-password"
-            className="rounded text-[13px] font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-red-400 dark:hover:text-red-300 motion-reduce:transition-none"
+            className="rounded text-[13px] font-semibold text-[#B80009] transition-colors hover:text-[#9A0007] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-red-400 dark:hover:text-red-300 motion-reduce:transition-none"
           >
             Forgot password?
           </Link>
         </div>
 
-        {/* 4. Optional school code */}
+        {/* 4. Optional school code expander */}
         <div className="pt-0.5">
           <SchoolCodeField
             schoolSlug={schoolSlug}
@@ -196,7 +196,7 @@ export function LoginForm({
             {feedbackIsError && (
               <AlertCircle
                 size={17}
-                className="mt-0.5 shrink-0 text-brand-600 dark:text-red-400"
+                className="mt-0.5 shrink-0 text-[#B80009] dark:text-red-400"
                 aria-hidden="true"
               />
             )}
@@ -223,22 +223,22 @@ export function LoginForm({
       </form>
 
       {/* Quiet footer block below form */}
-      <div className="ac-login-stagger-3 mt-7 space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-        <p className="text-[13px] text-zinc-600 dark:text-zinc-400">
+      <div className="animate-login-fade-up-3 mt-7 space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800 motion-reduce:animate-none">
+        <p className="text-[13px] text-[#5B6270] dark:text-zinc-400">
           New to Acadivo?{" "}
           <Link
             href="/free-trial"
-            className="inline-flex items-center gap-1 rounded font-semibold text-brand-600 hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-red-400 dark:hover:text-red-300"
+            className="inline-flex items-center gap-1 rounded font-semibold text-[#B80009] hover:text-[#9A0007] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-red-400 dark:hover:text-red-300"
           >
             Start your 14-day free trial
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </p>
-        <p className="text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+        <p className="text-[13px] leading-relaxed text-[#5B6270] dark:text-zinc-400">
           Need help? Contact your school administrator or{" "}
           <Link
             href="/contact"
-            className="rounded font-medium text-zinc-900 underline decoration-zinc-400 underline-offset-2 hover:text-brand-600 hover:decoration-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-zinc-200 dark:hover:text-red-400"
+            className="rounded font-medium text-[#1F2430] underline decoration-zinc-400 underline-offset-2 hover:text-[#B80009] hover:decoration-[#B80009] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 dark:text-zinc-200 dark:hover:text-red-400"
           >
             AKTech support
           </Link>

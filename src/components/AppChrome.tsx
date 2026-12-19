@@ -10,6 +10,9 @@ import { WebsiteGuide } from "@/components/WebsiteGuide";
 import { canManageSchoolBilling } from "@/lib/billing-access";
 import { useAuth } from "@/lib/auth-context";
 
+/** Single toggle to switch between shared auth navbar and frameless login. */
+export const SHOW_AUTH_NAVBAR = true;
+
 const roleHome: Record<string, string> = {
   SUPER_ADMIN: "/super-admin",
   SCHOOL_ADMIN: "/school-admin",
@@ -146,15 +149,17 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <div
       className={
         isLogin
-          ? "marketing-site ac-login-chrome ac-auth-chrome"
+          ? "marketing-site [&_.ac-guide-launcher]:!hidden"
           : isAuthPage
-            ? "marketing-site ac-auth-chrome"
+            ? "marketing-site [&_.ac-guide-launcher]:!hidden"
             : "marketing-site"
       }
     >
-      {!isLogin && <Navbar />}
+      {(!isLogin || SHOW_AUTH_NAVBAR) && (
+        <Navbar variant={isLogin ? "auth" : "default"} />
+      )}
       <main className="flex-grow"><RouteMotion>{children}</RouteMotion></main>
-      {!isLogin && <Footer />}
+      <Footer variant={isAuthPage ? "auth" : "full"} />
       <WebsiteGuide />
       {!isLogin && (
         <Presence show={!!feedback} kind="toast">{feedback && <div className={`fixed bottom-4 right-4 z-[100] max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl ${feedback.type === "error" ? "border-red-300 bg-red-50 text-red-900" : "border-emerald-300 bg-emerald-50 text-emerald-900"}`} role="status">{feedback.message}<button aria-label="Dismiss notification" className="ml-4 shrink-0 font-bold" onClick={()=>setFeedback(null)}>×</button></div>}</Presence>

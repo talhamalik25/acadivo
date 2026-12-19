@@ -81,10 +81,10 @@ export function SchoolCodeField({
         <div className="overflow-hidden">
           <label
             htmlFor="school-code"
-            className="block text-[13px] font-medium text-zinc-800 dark:text-zinc-200"
+            className="block text-sm font-semibold text-[#1F2430] dark:text-zinc-200"
           >
             School code{" "}
-            <span className="font-normal text-zinc-500 dark:text-zinc-400">
+            <span className="font-normal text-[#5B6270] dark:text-zinc-400">
               (optional)
             </span>
           </label>
@@ -92,7 +92,7 @@ export function SchoolCodeField({
             <Building2
               size={17}
               aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737A89]"
             />
             <input
               id="school-code"
@@ -104,7 +104,7 @@ export function SchoolCodeField({
               onChange={(event) => onSchoolCodeChange(event.target.value)}
               placeholder="e.g. greenfield"
               aria-describedby="school-code-hint"
-              className="ac-login-input h-12 w-full rounded-[11px] border border-zinc-300 bg-white pl-10 pr-4 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors hover:border-zinc-400 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-red-600/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:hover:border-zinc-600 dark:focus:border-red-500 motion-reduce:transition-none"
+              className="h-12 w-full rounded-[11px] border border-zinc-300 bg-white pl-10 pr-4 text-base text-[#0F1115] placeholder:text-[#737A89] transition-colors hover:border-zinc-400 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-red-600/10 disabled:cursor-not-allowed disabled:opacity-60 [&:-webkit-autofill]:shadow-[0_0_0_1000px_#ffffff_inset] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f1115] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:hover:border-zinc-600 dark:focus:border-red-500 dark:[&:-webkit-autofill]:shadow-[0_0_0_1000px_#18181b_inset] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#fafafa] motion-reduce:transition-none"
             />
           </div>
           <p

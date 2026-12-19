@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
 import "./product.css";
 import "./marketing.css";
 import "./marketing-premium.css";
@@ -60,7 +68,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className={`${inter.variable} scroll-smooth`}>
       <body className="min-h-screen flex flex-col bg-white text-zinc-950 font-sans antialiased selection:bg-red-600 selection:text-white">
         <AuthProvider><AppChrome>{children}</AppChrome><ConfirmationHost/></AuthProvider>
       </body>

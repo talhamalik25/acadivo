@@ -43,7 +43,7 @@ export function PasswordField({
     <div>
       <label
         htmlFor={id}
-        className="block text-[13px] font-medium text-zinc-800 dark:text-zinc-200"
+        className="block text-sm font-semibold text-[#1F2430] dark:text-zinc-200"
       >
         Password
       </label>
@@ -51,7 +51,7 @@ export function PasswordField({
         <Lock
           size={17}
           aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737A89]"
         />
         <input
           ref={inputRef}
@@ -69,7 +69,7 @@ export function PasswordField({
           placeholder="Enter your password"
           aria-invalid={hasError}
           aria-describedby={mergedDescribedBy}
-          className={`ac-login-input h-12 w-full rounded-[11px] border bg-white pl-10 pr-12 text-base text-zinc-950 placeholder:text-zinc-500 transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 motion-reduce:transition-none ${
+          className={`h-12 w-full rounded-[11px] border bg-white pl-10 pr-12 text-base text-[#0F1115] placeholder:text-[#737A89] transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 [&:-webkit-autofill]:shadow-[0_0_0_1000px_#ffffff_inset] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f1115] dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400 dark:[&:-webkit-autofill]:shadow-[0_0_0_1000px_#18181b_inset] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#fafafa] motion-reduce:transition-none ${
             hasError
               ? "border-red-400 focus:border-brand-600 focus:ring-red-600/15 dark:border-red-500"
               : "border-zinc-300 hover:border-zinc-400 focus:border-brand-600 focus:ring-red-600/10 dark:border-zinc-700 dark:hover:border-zinc-600 dark:focus:border-red-500"
