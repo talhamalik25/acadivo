@@ -1142,7 +1142,7 @@ export function FinanceCollectionWorkspace() {
                       {c.month}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-neutral-600">
-                      {new Date(c.dueDate).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" })}
+                      {c.dueDate ? new Date(c.dueDate).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" }) : "—"}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right text-sm tabular-nums text-neutral-600">
                       PKR {formatPKR(c.previousBalance)}

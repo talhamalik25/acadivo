@@ -106,6 +106,20 @@ test("generated challans appear in the pending directory, collection updates tot
     const roster = await FinanceService.getCollectionDirectory(schoolId, { month: "2026-12", academicSessionId: String(session._id) });
     const legacyRow = roster.students.find((row: any) => String(row._id) === String(students[1]._id));
     assert.ok(legacyRow?.challanIds?.includes(String(legacyChallan._id)), "Collection directory must surface the legacy-month challan.");
+    const partialRosterRow = roster.students.find((row: any) => String(row._id) === String(students[0]._id));
+    assert.equal(partialRosterRow?.paymentStatus, "PARTIALLY_PAID");
+    assert.equal(partialRosterRow?.paidAmountPKR, 400);
+    assert.equal(partialRosterRow?.remainingAmountPKR, 600);
+
+    await FinanceService.collectPayment(schoolId, String(firstChallan!._id), { amountPKR: 600, paymentMethod: "Cash", requestId: "00000000-0000-4000-8000-000000000012", paymentDate: today }, "Synthetic Collector");
+    const afterFullCollect = await FinanceService.getChallanDirectory(schoolId, { status: "OUTSTANDING", month: "2026-12" });
+    assert.equal(afterFullCollect.total, 2, "Fully paid challan must leave the pending directory.");
+    assert.equal(afterFullCollect.totals?.payableTotalPKR, 1500);
+    const rosterAfterFull = await FinanceService.getCollectionDirectory(schoolId, { month: "2026-12", academicSessionId: String(session._id) });
+    const paidRosterRow = rosterAfterFull.students.find((row: any) => String(row._id) === String(students[0]._id));
+    assert.equal(paidRosterRow?.paymentStatus, "PAID");
+    assert.equal(paidRosterRow?.paidAmountPKR, 1000);
+    assert.equal(paidRosterRow?.remainingAmountPKR, 0);
 
     const otherSchool = await School.create({ name: "Other Synthetic School", code: "synthetic-other", email: "other@example.invalid", phone: "+923000000004", address: "Fixture only", studentCountRange: "1-100", teacherCount: 1, plan: "PROFESSIONAL", registrationType: "paid", status: "ACTIVE" });
     const isolated = await FinanceService.getChallanDirectory(String(otherSchool._id), { status: "OUTSTANDING" });
