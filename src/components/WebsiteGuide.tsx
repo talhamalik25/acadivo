@@ -55,6 +55,11 @@ export function WebsiteGuide() {
     if (open) input.current?.focus();
   }, [open]);
   useEffect(() => {
+    const onOpenGuide = () => setOpen(true);
+    window.addEventListener("acadivo:open-guide", onOpenGuide);
+    return () => window.removeEventListener("acadivo:open-guide", onOpenGuide);
+  }, []);
+  useEffect(() => {
     if (history.current)
       history.current.scrollTop = history.current.scrollHeight;
   }, [messages, open, typing]);

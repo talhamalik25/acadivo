@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ShieldCheck, Lock, User, Building2, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
-import PublicLogo from "@/components/PublicLogo";
-import LoginDashboardMockup from "@/components/LoginDashboardMockup";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { LoginForm } from "@/components/auth/LoginForm";
 import { useAuth } from "@/lib/auth-context";
 import { API_BASE } from "@/lib/api";
 
@@ -17,9 +15,11 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loginMessage, setLoginMessage] = useState<string | null>(null);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -72,6 +72,7 @@ export default function LoginPage() {
       else {
         setFeedbackIsError(true);
         setLoginMessage("A portal is not currently configured for your role. Please contact your school administrator.");
+        setShakeKey((k) => k + 1);
       }
     } catch (err: any) {
       const status = Number(err?.status ?? -1);
@@ -92,6 +93,7 @@ export default function LoginPage() {
       }
       setFeedbackIsError(true);
       setLoginMessage(friendly);
+      setShakeKey((k) => k + 1);
       setPassword("");
       setTimeout(() => passwordInputRef.current?.focus(), 0);
     } finally {
@@ -104,26 +106,44 @@ export default function LoginPage() {
     void attemptLogin(email, password, schoolSlug, schoolDomain);
   };
 
-  const field = "w-full rounded-lg border border-zinc-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-red-100";
-  return <div className="m-login ac-login-page">
-    <div className="m-login-grid">
-      <aside className="m-login-visual">
-        <div className="m-login-brand"><Link href="/" aria-label="Acadivo home"><PublicLogo className="w-40"/></Link><span><span className="ac-login-status-dot"/>Your school workspace</span></div>
-        <div className="m-login-story"><p className="m-eyebrow">ONE SCHOOL. CONNECTED.</p><h2>Less administration.<br/><em>More possibility.</em></h2><p>A focused workspace for the people who keep your school moving. Pick up right where you left off.</p></div>
-        <div className="ac-login-preview"><div className="ac-login-preview-label"><span>INSIDE ACADIVO</span><span>School administration</span></div><LoginDashboardMockup/></div>
-        <div className="ac-login-modules"><span>Student records</span><span>Attendance</span><span>Fees & examinations</span></div>
-        <div className="m-login-trust"><ShieldCheck size={18}/><p>The right access for every role.<span>Your school’s permissions determine the records you can view.</span></p></div>
-      </aside>
-      <div className="m-login-form"><div className="ac-login-form-heading"><span className="ac-login-lock"><Lock size={20}/></span><span>YOUR SCHOOL PORTAL</span></div><p className="m-eyebrow">WELCOME BACK</p><h1 className="text-2xl font-semibold tracking-tight">{schoolSlug ? "School portal sign in" : "Your school day starts here."}</h1><p className="mt-3 text-sm leading-6 text-zinc-600">{schoolSlug ? `Use your school account for ${schoolSlug.replace(/-/g, " ")}.` : "For school staff, teachers and parents. Use the account your school gave you."}</p>
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          {!schoolSlug && <div><label htmlFor="school-code" className="block text-sm font-medium">School code <span className="font-normal text-zinc-500">(optional)</span></label><div className="relative mt-2"><Building2 size={17} className="absolute left-3 top-3.5 text-zinc-400"/><input id="school-code" autoComplete="organization" type="text" value={schoolDomain} onChange={event=>{setSchoolDomain(event.target.value);if(loginMessage){setLoginMessage(null);setFeedbackIsError(false);}}} placeholder="e.g. greenfield" className={field} aria-describedby="school-code-hint"/></div><p id="school-code-hint" className="mt-1.5 text-xs leading-5 text-zinc-500">Only needed if your school uses its own portal address — most people can leave this empty.</p></div>}
-          <div><label htmlFor="login-email" className="block text-sm font-medium">Account email</label><div className="relative mt-2"><User size={17} className="absolute left-3 top-3.5 text-zinc-400"/><input id="login-email" type="email" autoComplete="username" required value={email} onChange={event=>{setEmail(event.target.value);if(loginMessage){setLoginMessage(null);setFeedbackIsError(false);}}} placeholder="you@school.edu" className={field} aria-invalid={!!(loginMessage && feedbackIsError)} aria-describedby={loginMessage ? "login-feedback" : undefined}/></div></div>
-          <div><label htmlFor="login-password" className="block text-sm font-medium">Password</label><div className="relative mt-2"><Lock size={17} className="absolute left-3 top-3.5 text-zinc-400"/><input ref={passwordInputRef} id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={event=>{setPassword(event.target.value);if(loginMessage){setLoginMessage(null);setFeedbackIsError(false);}}} placeholder="Enter your password" className={field+" pr-12"} aria-invalid={!!(loginMessage && feedbackIsError)} aria-describedby={loginMessage ? "login-feedback" : undefined}/><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)} className="absolute right-2 top-1.5 rounded-md p-2 text-zinc-500 hover:bg-zinc-100">{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></div>
-          {loginMessage && <div id="login-feedback" role="alert" aria-live="assertive" className={`flex items-start gap-2.5 rounded-lg border p-3 text-sm leading-6 ${feedbackIsError ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{feedbackIsError && <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-600" aria-hidden="true"/>}<span>{loginMessage}</span></div>}
-          <button type="submit" disabled={isSubmitting} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">{isSubmitting && <Loader2 size={17} className="animate-spin motion-reduce:animate-none" aria-hidden="true"/>}{isSubmitting ? "Signing in…" : "Sign in"}{!isSubmitting && <ArrowRight size={17}/>}</button>
-        </form><Link href="/forgot-password" className="ac-login-forgot mt-4 inline-block text-sm text-brand-600">Forgot password?</Link><p className="mt-5 text-xs leading-6 text-zinc-500">Need help accessing your account? Contact your school administrator or <Link href="/contact" className="font-medium text-brand-600 underline">AKTech support</Link>.</p><div className="ac-login-new mt-7 border-t border-zinc-200 pt-6"><p className="text-sm text-zinc-600">New to Acadivo?</p><Link href="/free-trial" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand-600">Start your 14-day free trial <ArrowRight size={15}/></Link></div>
-      </div>
-    </div>
-  </div>;
-}
+  const clearFeedback = () => {
+    if (loginMessage) {
+      setLoginMessage(null);
+      setFeedbackIsError(false);
+    }
+  };
 
+  return (
+    <AuthLayout schoolSlug={schoolSlug}>
+      <LoginForm
+        schoolSlug={schoolSlug}
+        schoolCode={schoolDomain}
+        onSchoolCodeChange={(value) => {
+          setSchoolDomain(value);
+          clearFeedback();
+        }}
+        onClearSchoolSlug={() => setSchoolSlug(null)}
+        email={email}
+        onEmailChange={(value) => {
+          setEmail(value);
+          clearFeedback();
+        }}
+        password={password}
+        onPasswordChange={(value) => {
+          setPassword(value);
+          clearFeedback();
+        }}
+        showPassword={showPassword}
+        onToggleShowPassword={() => setShowPassword((prev) => !prev)}
+        rememberDevice={rememberDevice}
+        onRememberDeviceChange={setRememberDevice}
+        isSubmitting={isSubmitting}
+        loginMessage={loginMessage}
+        feedbackIsError={feedbackIsError}
+        shakeKey={shakeKey}
+        passwordInputRef={passwordInputRef}
+        onSubmit={handleSubmit}
+      />
+    </AuthLayout>
+  );
+}
